@@ -8,7 +8,6 @@ const {
   getSchoolOwnerById,
   updateSchoolOwnerStatus,
   updateAdminPack,
-  createFirstSuperAdmin,
   sendSuperAdminNotification,
   getSchoolsForNotifications,
   searchUsersForNotifications,
@@ -18,9 +17,6 @@ const {
   updateSchoolOwnerPermissions,
 } = require("../controllers/superAdminController");
 const { protect, superadmin } = require("../middleware/authMiddleware");
-
-// Public route for creating the first superadmin (only works if no superadmin exists)
-router.post("/create-first-superadmin", createFirstSuperAdmin);
 
 // Protected routes
 router.use(protect);

@@ -105,24 +105,6 @@ export const updateAdminPack = createAsyncThunk(
   }
 );
 
-// Create first superadmin
-export const createFirstSuperAdmin = createAsyncThunk(
-  'superAdmin/createFirstSuperAdmin',
-  async (userData, thunkAPI) => {
-    try {
-      return await superAdminService.createFirstSuperAdmin(userData);
-    } catch (error) {
-      const message =
-        (error.response && 
-          error.response.data && 
-          error.response.data.message) ||
-        error.message ||
-        error.toString();
-      return thunkAPI.rejectWithValue(message);
-    }
-  }
-);
-
 export const superAdminSlice = createSlice({
   name: 'superAdmin',
   initialState,
@@ -189,18 +171,6 @@ export const superAdminSlice = createSlice({
         }
       })
       .addCase(updateSchoolOwnerStatus.rejected, (state, action) => {
-        state.isLoading = false;
-        state.isError = true;
-        state.message = action.payload;
-      })
-      .addCase(createFirstSuperAdmin.pending, (state) => {
-        state.isLoading = true;
-      })
-      .addCase(createFirstSuperAdmin.fulfilled, (state) => {
-        state.isLoading = false;
-        state.isSuccess = true;
-      })
-      .addCase(createFirstSuperAdmin.rejected, (state, action) => {
         state.isLoading = false;
         state.isError = true;
         state.message = action.payload;

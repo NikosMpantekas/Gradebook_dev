@@ -77,6 +77,18 @@ GradeBook is structured into two main application layers:
 
 ---
 
+## First-time superadmin setup
+
+GradeBook does not expose a public HTTP route for creating the initial superadmin. On a fresh database, run the CLI script from the server shell with `MONGO_URI` configured in `backend/.env`:
+
+```bash
+read -s SUPERADMIN_PASSWORD && SUPERADMIN_NAME="Admin" SUPERADMIN_EMAIL="admin@gradebook.pro" SUPERADMIN_PASSWORD="$SUPERADMIN_PASSWORD" node --env-file=backend/.env backend/scripts/createSuperAdmin.js
+```
+
+The script refuses to run if a superadmin already exists. Using `read -s` keeps the password out of shell history and process arguments.
+
+---
+
 ## License
 
 This product is distributed under the MIT License. See the `LICENSE` file for more details.

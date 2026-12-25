@@ -3,10 +3,26 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/userModel");
 const School = require("../models/schoolModel");
 const Notification = require("../models/notificationModel");
-const jwt = require("jsonwebtoken");
 const fs = require("fs");
 const path = require("path");
 const logger = require("../utils/logger");
+
+const MAX_LOG_BYTES = 2 * 1024 * 1024;
+
+const readTailUtf8 = async (filePath, fileSize) => {
+  const start = Math.max(0, fileSize - MAX_LOG_BYTES);
+  const len = fileSize - start;
+  if (len <= 0) return "";
+  const fh = await fs.promises.open(filePath, "r");
+  try {
+    const buf = Buffer.allocUnsafe(len);
+    const { bytesRead } = await fh.read(buf, 0, len, start);
+    const text = buf.toString("utf8", 0, bytesRead);
+    return start > 0 ? text.slice(text.indexOf("\n") + 1) : text;
+  } finally {
+    await fh.close();
+  }
+};
 
 // @desc    Create a new school owner (admin)
 // @route   POST /api/superadmin/create-school-owner
@@ -249,67 +265,6 @@ const updateAdminPack = asyncHandler(async (req, res) => {
     monthlyPrice: user.monthlyPrice,
   });
 });
-
-// @desc    Create a first superadmin account (temporary endpoint for setup)
-// @route   POST /api/superadmin/create-first-superadmin
-// @access  Public (but checks for existing superadmins)
-const createFirstSuperAdmin = asyncHandler(async (req, res) => {
-  // Check if any superadmin already exists
-  const superAdminExists = await User.findOne({ role: "superadmin" });
-
-  if (superAdminExists) {
-    res.status(400);
-    throw new Error("A superadmin account already exists");
-  }
-
-  const { name, email, password } = req.body;
-
-  if (!name || !email || !password) {
-    res.status(400);
-    throw new Error("Please add all fields");
-  }
-
-  // Check if user exists with this email
-  const userExists = await User.findOne({ email });
-
-  if (userExists) {
-    res.status(400);
-    throw new Error("User already exists");
-  }
-
-  // Hash password
-  const salt = await bcrypt.genSalt(10);
-  const hashedPassword = await bcrypt.hash(password, salt);
-
-  // Create superadmin user
-  const user = await User.create({
-    name,
-    email,
-    password: hashedPassword,
-    role: "superadmin",
-    active: true,
-  });
-
-  if (user) {
-    res.status(201).json({
-      _id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      token: generateToken(user._id),
-    });
-  } else {
-    res.status(400);
-    throw new Error("Invalid superadmin data");
-  }
-});
-
-// Generate JWT
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: "30d",
-  });
-};
 
 // @desc    Delete a school owner (admin)
 // @route   DELETE /api/superadmin/school-owners/:id
@@ -764,7 +719,7 @@ const getSystemLogs = asyncHandler(async (req, res) => {
           const filePath = path.resolve(logDir, safeFileName);
 
           // Double check the path is still within logDir
-          if (filePath.startsWith(logDir)) {
+          if (filePath.startsWith(logDir + path.sep)) {
             logFiles.push({
               name: safeFileName,
               path: filePath,
@@ -782,7 +737,7 @@ const getSystemLogs = asyncHandler(async (req, res) => {
 
     for (const file of logFiles) {
       try {
-        const content = fs.readFileSync(file.path, "utf8");
+        const content = await readTailUtf8(file.path, file.size);
         const lines = content.split("\n").filter((line) => line.trim());
 
         // Parse and format log entries
@@ -941,29 +896,33 @@ const getSystemLogs = asyncHandler(async (req, res) => {
 // @route   GET /api/superadmin/pm2-status
 // @access  Private (SuperAdmin only)
 const getPM2Status = asyncHandler(async (_, res) => {
-  const { exec } = require("child_process");
+  const { execFile } = require("child_process");
   const util = require("util");
-  const execAsync = util.promisify(exec);
+  const execFileAsync = util.promisify(execFile);
 
   try {
     // Get PM2 process list
-    const { stdout: pm2List } = await execAsync("pm2 list --json");
+    const { stdout: pm2List } = await execFileAsync("pm2", ["list", "--json"]);
     const processes = JSON.parse(pm2List);
 
     // Get PM2 logs for each process
     const processesWithLogs = [];
-    for (const process of processes) {
+    for (const proc of processes) {
       try {
-        const { stdout: logs } = await execAsync(
-          `pm2 logs ${process.name} --lines 50 --nostream`,
-        );
+        const { stdout: logs } = await execFileAsync("pm2", [
+          "logs",
+          String(proc.name),
+          "--lines",
+          "50",
+          "--nostream",
+        ]);
         processesWithLogs.push({
-          ...process,
+          ...proc,
           logs: logs.split("\n").filter((line) => line.trim()),
         });
       } catch (err) {
         processesWithLogs.push({
-          ...process,
+          ...proc,
           logs: [`Error reading logs: ${err.message}`],
         });
       }
@@ -989,7 +948,6 @@ module.exports = {
   getSchoolOwnerById,
   updateSchoolOwnerStatus,
   updateAdminPack,
-  createFirstSuperAdmin,
   getSystemLogs,
   sendSuperAdminNotification,
   getSchoolsForNotifications,
