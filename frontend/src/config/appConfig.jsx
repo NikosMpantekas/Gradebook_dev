@@ -10,7 +10,7 @@ export const appConfig = {
 };
 
 // API URL from environment variables - proper way without hardcoding
-let API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+let API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
 
 // Production configuration - enforce HTTPS to prevent mixed content errors
 if (import.meta.env.MODE === "production") {

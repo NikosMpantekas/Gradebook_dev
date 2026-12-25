@@ -40,6 +40,9 @@ const defaultFeatures = {
 export const FeatureToggleProvider = ({ children }) => {
   // Get auth state from Redux store
   const { user } = useSelector((state) => state.auth);
+  const userId = user?._id || user?.id;
+  const schoolId = user?.schoolId?._id || user?.schoolId;
+  const userRole = user?.role;
   const token = user?.token; // Token is INSIDE the user object
   const [features, setFeatures] = useState(defaultFeatures);
   const [loading, setLoading] = useState(true);
@@ -48,7 +51,7 @@ export const FeatureToggleProvider = ({ children }) => {
   // Fetch feature toggles from the new permission system
   useEffect(() => {
     // If no user or no token, reset features to default (disabled) but KEEP WATCHING
-    if (!user || !token) {
+    if (!userId || !token) {
       setFeatures(defaultFeatures);
       setLoading(false);
       setError(null);
@@ -107,7 +110,7 @@ export const FeatureToggleProvider = ({ children }) => {
     };
 
     fetchFeatureToggles();
-  }, [user, token]);
+  }, [userId, schoolId, userRole, token]);
 
   // Helper function to check if a specific feature is enabled
   const isFeatureEnabled = (featureName) => {

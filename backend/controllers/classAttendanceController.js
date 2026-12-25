@@ -6,6 +6,12 @@ const Attendance = require('../models/attendanceModel');
 const Session = require('../models/sessionModel');
 const logger = require('../utils/logger');
 
+const schoolScope = (req) =>
+  req.user.role === 'superadmin' ? {} : { schoolId: req.user.schoolId };
+
+const hasMember = (list, userId) =>
+  Array.isArray(list) && list.some(id => id.toString() === userId.toString());
+
 // @desc    Save class session attendance
 // @route   POST /api/attendance/class-session
 // @access  Private (Admin, Teacher)
@@ -21,8 +27,8 @@ const saveClassSessionAttendance = asyncHandler(async (req, res) => {
   });
 
   try {
-    // Validate class exists and user has access
-    const classData = await Class.findById(classId);
+    // Validate class exists in caller's school and user has access
+    const classData = await Class.findOne({ _id: classId, ...schoolScope(req) });
     if (!classData) {
       res.status(404);
       throw new Error('Class not found');
@@ -30,7 +36,7 @@ const saveClassSessionAttendance = asyncHandler(async (req, res) => {
 
     // Check if user is admin or teacher of this class
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const isTeacherOfClass = classData.teachers.includes(req.user._id);
+    const isTeacherOfClass = hasMember(classData.teachers, req.user._id);
     
     if (!isAdmin && !isTeacherOfClass) {
       res.status(403);
@@ -98,9 +104,13 @@ const saveClassSessionAttendance = asyncHandler(async (req, res) => {
     if (wasHeld && students && students.length > 0) {
       const attendancePromises = students.map(async (studentData) => {
         try {
-          // Verify student exists
-          const student = await User.findById(studentData.studentId);
-          if (!student || student.role !== 'student') {
+          // Verify student exists in the class's school
+          const student = await User.findOne({
+            _id: studentData.studentId,
+            role: 'student',
+            schoolId: classData.schoolId
+          });
+          if (!student) {
             logger.warn('CLASS_ATTENDANCE', 'Invalid student ID', { studentId: studentData.studentId });
             return null;
           }
@@ -165,10 +175,26 @@ const getClassSessionAttendance = asyncHandler(async (req, res) => {
   const { classId, date } = req.params;
 
   try {
+    const classData = await Class.findOne({ _id: classId, ...schoolScope(req) });
+    if (!classData) {
+      res.status(404);
+      throw new Error('Class not found');
+    }
+
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isTeacherOfClass = hasMember(classData.teachers, req.user._id);
+    const isStudentOfClass = hasMember(classData.students, req.user._id);
+
+    if (!isAdmin && !isTeacherOfClass && !isStudentOfClass) {
+      res.status(403);
+      throw new Error('Not authorized to view attendance for this class');
+    }
+
     // Find session for this class and date
     const sessionDate = new Date(date);
     const sessions = await Session.find({
       classId,
+      ...schoolScope(req),
       scheduledStartAt: {
         $gte: new Date(sessionDate.setHours(0, 0, 0, 0)),
         $lt: new Date(sessionDate.setHours(23, 59, 59, 999))
@@ -187,10 +213,16 @@ const getClassSessionAttendance = asyncHandler(async (req, res) => {
     const session = sessions[0];
 
     // Get attendance records for this session
-    const attendance = await Attendance.getSessionAttendance(session._id, {
+    let attendance = await Attendance.getSessionAttendance(session._id, {
       populate: true,
       includeMarkedBy: true
     });
+
+    if (req.user.role === 'student') {
+      attendance = attendance.filter(
+        (record) => (record.studentId?._id || record.studentId)?.toString() === req.user._id.toString()
+      );
+    }
 
     res.status(200).json({
       success: true,
@@ -212,6 +244,7 @@ const getClassSessionAttendance = asyncHandler(async (req, res) => {
       classId,
       date
     });
+    if (res.statusCode >= 400) throw error;
     res.status(500);
     throw new Error('Failed to get class attendance');
   }
@@ -479,8 +512,8 @@ const getClassAttendanceByDate = asyncHandler(async (req, res) => {
   });
 
   try {
-    // Validate class exists
-    const classData = await Class.findById(classId);
+    // Validate class exists in caller's school
+    const classData = await Class.findOne({ _id: classId, ...schoolScope(req) });
     if (!classData) {
       res.status(404);
       throw new Error('Class not found');
@@ -488,7 +521,7 @@ const getClassAttendanceByDate = asyncHandler(async (req, res) => {
 
     // Check authorization
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const isTeacherOfClass = classData.teachers.includes(req.user._id);
+    const isTeacherOfClass = hasMember(classData.teachers, req.user._id);
     
     if (!isAdmin && !isTeacherOfClass) {
       res.status(403);
@@ -557,7 +590,7 @@ const getClassAttendanceByDate = asyncHandler(async (req, res) => {
       date,
       error: error.message
     });
-    
+    if (res.statusCode >= 400) throw error;
     res.status(500);
     throw new Error('Failed to fetch class attendance');
   }
@@ -588,24 +621,9 @@ const getProcessedClasses = asyncHandler(async (req, res) => {
       end: end.toISOString()
     });
 
-    // First, let's check all sessions in the date range regardless of status
-    const allSessions = await Session.find({
-      scheduledStartAt: { $gte: start, $lte: end }
-    }).populate('classId');
-
-    logger.info('CLASS_ATTENDANCE', 'All sessions in date range', {
-      count: allSessions.length,
-      sessions: allSessions.map(s => ({
-        id: s._id,
-        classId: s.classId?._id,
-        className: s.classId?.name,
-        scheduledStartAt: s.scheduledStartAt,
-        status: s.status
-      }))
-    });
-
-    // Find all sessions with attendance in the date range
+    // Find held sessions in the date range scoped to caller's school
     const sessions = await Session.find({
+      ...schoolScope(req),
       scheduledStartAt: { $gte: start, $lte: end },
       status: 'held'
     }).populate('classId');
@@ -623,7 +641,7 @@ const getProcessedClasses = asyncHandler(async (req, res) => {
       }
       
       const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-      const isTeacherOfClass = session.classId.teachers && session.classId.teachers.includes(req.user._id);
+      const isTeacherOfClass = hasMember(session.classId.teachers, req.user._id);
       const hasAccess = isAdmin || isTeacherOfClass;
       
       logger.info('CLASS_ATTENDANCE', 'Session access check', {
@@ -684,8 +702,8 @@ const resetClassAttendance = asyncHandler(async (req, res) => {
   });
 
   try {
-    // Validate class exists
-    const classData = await Class.findById(classId);
+    // Validate class exists in caller's school
+    const classData = await Class.findOne({ _id: classId, ...schoolScope(req) });
     if (!classData) {
       res.status(404);
       throw new Error('Class not found');
@@ -756,7 +774,7 @@ const resetClassAttendance = asyncHandler(async (req, res) => {
       date,
       error: error.message
     });
-    
+    if (res.statusCode >= 400) throw error;
     res.status(500);
     throw new Error('Failed to reset class attendance');
   }

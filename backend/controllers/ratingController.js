@@ -5,6 +5,14 @@ const User = require("../models/userModel");
 const Subject = require("../models/subjectModel");
 const logger = require("../utils/logger");
 
+// Build tenant-scoped query for RatingPeriod documents
+const periodScope = (req, extra = {}, { allowGlobal = false } = {}) => {
+  if (req.isSuperadmin) return extra;
+  const allowed = [{ schools: req.schoolId }, { creatingSchool: req.schoolId }];
+  if (allowGlobal) allowed.push({ "schools.0": { $exists: false } });
+  return { ...extra, $or: allowed };
+};
+
 // Create a rating period with embedded questions
 const createRatingPeriod = asyncHandler(async (req, res) => {
   const { title, description, startDate, endDate, targetType, directions, questions } = req.body;
@@ -63,19 +71,11 @@ const getRatingPeriods = asyncHandler(async (req, res) => {
     throw new Error("School context required for accessing rating periods");
   }
 
-  let query = {};
-  if (!req.isSuperadmin) {
-    query = {
-      $or: [
-        { schools: req.schoolId },
-        { "schools.0": { $exists: false } }
-      ]
-    };
-  }
+  const query = periodScope(req, {}, { allowGlobal: true });
 
   const ratingPeriods = await RatingPeriod.find(query)
     .populate("schools", "name")
-    .populate("directions", "name")
+    .populate({ path: "directions", select: "name", strictPopulate: false })
     .populate("createdBy", "name email")
     .sort({ createdAt: -1 })
     .lean();
@@ -90,17 +90,11 @@ const getRatingPeriod = asyncHandler(async (req, res) => {
     throw new Error("School context required for accessing rating periods");
   }
 
-  const query = { _id: req.params.id };
-  if (!req.isSuperadmin) {
-    query.$or = [
-      { schools: req.schoolId },
-      { "schools.0": { $exists: false } }
-    ];
-  }
+  const query = periodScope(req, { _id: req.params.id }, { allowGlobal: true });
 
   const ratingPeriod = await RatingPeriod.findOne(query)
     .populate("schools", "name")
-    .populate("directions", "name")
+    .populate({ path: "directions", select: "name", strictPopulate: false })
     .populate("createdBy", "name email")
     .lean();
 
@@ -121,21 +115,7 @@ const updateRatingPeriod = asyncHandler(async (req, res) => {
     throw new Error("School context required for managing rating periods");
   }
 
-  const query = { _id: req.params.id };
-  if (!req.isSuperadmin) {
-    query.$or = [
-      { schools: req.schoolId },
-      { creatingSchool: req.schoolId },
-      {
-        $and: [
-          { "schools.0": { $exists: false } },
-          { isGlobal: true }
-        ]
-      }
-    ];
-  }
-
-  const ratingPeriod = await RatingPeriod.findOne(query);
+  const ratingPeriod = await RatingPeriod.findOne(periodScope(req, { _id: req.params.id }));
 
   if (!ratingPeriod) {
     res.status(404);
@@ -182,15 +162,7 @@ const deleteRatingPeriod = asyncHandler(async (req, res) => {
     throw new Error("School context required for managing rating periods");
   }
 
-  const query = { _id: req.params.id };
-  if (!req.isSuperadmin) {
-    query.$or = [
-      { schools: req.schoolId },
-      { creatingSchool: req.schoolId }
-    ];
-  }
-
-  const ratingPeriod = await RatingPeriod.findOne(query);
+  const ratingPeriod = await RatingPeriod.findOne(periodScope(req, { _id: req.params.id }));
 
   if (!ratingPeriod) {
     res.status(404);
@@ -212,7 +184,12 @@ const addQuestionToPeriod = asyncHandler(async (req, res) => {
     throw new Error("Question text is required");
   }
 
-  const ratingPeriod = await RatingPeriod.findById(req.params.id);
+  if (!req.isSuperadmin && !req.schoolId) {
+    res.status(403);
+    throw new Error("School context required for managing rating periods");
+  }
+
+  const ratingPeriod = await RatingPeriod.findOne(periodScope(req, { _id: req.params.id }));
 
   if (!ratingPeriod) {
     res.status(404);
@@ -246,7 +223,12 @@ const createRatingQuestion = asyncHandler(async (req, res) => {
     throw new Error("Rating period ID is required");
   }
 
-  const ratingPeriod = await RatingPeriod.findById(periodId);
+  if (!req.isSuperadmin && !req.schoolId) {
+    res.status(403);
+    throw new Error("School context required for managing rating periods");
+  }
+
+  const ratingPeriod = await RatingPeriod.findOne(periodScope(req, { _id: periodId }));
 
   if (!ratingPeriod) {
     res.status(404);
@@ -277,7 +259,12 @@ const updateQuestionInPeriod = asyncHandler(async (req, res) => {
     throw new Error("Rating period ID is required");
   }
 
-  const ratingPeriod = await RatingPeriod.findById(targetPeriodId);
+  if (!req.isSuperadmin && !req.schoolId) {
+    res.status(403);
+    throw new Error("School context required for managing rating periods");
+  }
+
+  const ratingPeriod = await RatingPeriod.findOne(periodScope(req, { _id: targetPeriodId }));
 
   if (!ratingPeriod) {
     res.status(404);
@@ -307,12 +294,14 @@ const removeQuestionFromPeriod = asyncHandler(async (req, res) => {
   const questionId = req.params.questionId;
   const periodId = req.params.periodId;
   
-  let ratingPeriod;
-  if (periodId) {
-    ratingPeriod = await RatingPeriod.findById(periodId);
-  } else {
-    ratingPeriod = await RatingPeriod.findOne({ "questions._id": questionId });
+  if (!req.isSuperadmin && !req.schoolId) {
+    res.status(403);
+    throw new Error("School context required for managing rating periods");
   }
+
+  const ratingPeriod = await RatingPeriod.findOne(
+    periodScope(req, periodId ? { _id: periodId } : { "questions._id": questionId })
+  );
 
   if (!ratingPeriod) {
     res.status(404);
@@ -378,7 +367,9 @@ const getRatingTargets = asyncHandler(async (req, res) => {
     throw new Error("School context required for accessing rating targets");
   }
 
-  const ratingPeriod = await RatingPeriod.findById(periodId).lean();
+  const ratingPeriod = await RatingPeriod.findOne(
+    periodScope(req, { _id: periodId }, { allowGlobal: true })
+  ).lean();
 
   if (!ratingPeriod) {
     res.status(404);
@@ -419,7 +410,7 @@ const getRatingTargets = asyncHandler(async (req, res) => {
       const teacherIds = new Set();
 
       if (studentSchool || studentDirection) {
-        const subjectQuery = { school: studentSchool };
+        const subjectQuery = { schoolId: studentSchool };
         if (studentDirection) {
           subjectQuery.$or = [
             { direction: studentDirection },
@@ -441,7 +432,8 @@ const getRatingTargets = asyncHandler(async (req, res) => {
       if (teacherIds.size > 0) {
         teachers = await User.find({
           role: "teacher",
-          _id: { $in: Array.from(teacherIds) }
+          _id: { $in: Array.from(teacherIds) },
+          $or: [{ schoolId: studentSchool }, { school: studentSchool }, { schools: studentSchool }]
         })
           .select("_id name email")
           .lean();
@@ -450,14 +442,8 @@ const getRatingTargets = asyncHandler(async (req, res) => {
       if (teachers.length === 0 && studentSchool) {
         teachers = await User.find({
           role: "teacher",
-          $or: [{ school: studentSchool }, { schools: studentSchool }]
+          $or: [{ schoolId: studentSchool }, { school: studentSchool }, { schools: studentSchool }]
         })
-          .select("_id name email")
-          .lean();
-      }
-
-      if (teachers.length === 0) {
-        teachers = await User.find({ role: "teacher" })
           .select("_id name email")
           .lean();
       }
@@ -482,7 +468,8 @@ const getRatingTargets = asyncHandler(async (req, res) => {
         const enrolledSubjectIds = studentWithSubjects.subjects.map((sid) => sid.toString());
 
         const subjects = await Subject.find({
-          _id: { $in: enrolledSubjectIds }
+          _id: { $in: enrolledSubjectIds },
+          schoolId: studentSchool
         })
           .select("_id name")
           .lean();
@@ -533,7 +520,9 @@ const submitRating = asyncHandler(async (req, res) => {
     throw new Error("Please provide all required fields");
   }
 
-  const periodRecord = await RatingPeriod.findById(periodId);
+  const periodRecord = await RatingPeriod.findOne(
+    periodScope(req, { _id: periodId }, { allowGlobal: true })
+  );
   if (!periodRecord) {
     res.status(404);
     throw new Error("Rating period not found");
@@ -546,13 +535,28 @@ const submitRating = asyncHandler(async (req, res) => {
   }
 
   if (targetType === "teacher") {
-    const teacher = await User.findById(targetId).lean();
+    const teacherQuery = { _id: targetId };
+    if (!req.isSuperadmin) {
+      teacherQuery.$or = [
+        { schoolId: req.schoolId },
+        { school: req.schoolId },
+        { schools: req.schoolId }
+      ];
+    }
+    const teacher = await User.findOne(teacherQuery).lean();
     if (!teacher) {
       res.status(404);
       throw new Error("Teacher not found");
     }
   } else if (targetType === "subject") {
-    const subject = await Subject.findById(targetId).lean();
+    const subjectQuery = { _id: targetId };
+    if (!req.isSuperadmin) {
+      subjectQuery.$or = [
+        { schoolId: req.schoolId },
+        { school: req.schoolId }
+      ];
+    }
+    const subject = await Subject.findOne(subjectQuery).lean();
     if (!subject) {
       res.status(404);
       throw new Error("Subject not found");
@@ -604,50 +608,6 @@ const submitRating = asyncHandler(async (req, res) => {
   const studentSchool = req.schoolId;
   const studentDirection = req.user.direction ? req.user.direction._id || req.user.direction : null;
 
-  if (!req.isSuperadmin) {
-    const validPeriod = await RatingPeriod.findOne({
-      _id: periodId,
-      $or: [
-        { schools: req.schoolId },
-        { "schools.0": { $exists: false } }
-      ]
-    }).lean();
-
-    if (!validPeriod) {
-      res.status(403);
-      throw new Error("You do not have permission to submit ratings for this period");
-    }
-
-    if (targetType === "teacher") {
-      const teacherCheck = await User.findOne({
-        _id: targetId,
-        $or: [
-          { schoolId: req.schoolId },
-          { school: req.schoolId },
-          { schools: req.schoolId }
-        ]
-      }).lean();
-
-      if (!teacherCheck) {
-        res.status(403);
-        throw new Error("You do not have permission to rate this teacher");
-      }
-    } else if (targetType === "subject") {
-      const subjectCheck = await Subject.findOne({
-        _id: targetId,
-        $or: [
-          { schoolId: req.schoolId },
-          { school: req.schoolId }
-        ]
-      }).lean();
-
-      if (!subjectCheck) {
-        res.status(403);
-        throw new Error("You do not have permission to rate this subject");
-      }
-    }
-  }
-
   const studentRating = await StudentRating.create({
     student: req.user._id,
     ratingPeriod: periodId,
@@ -667,9 +627,15 @@ const getRatingStats = asyncHandler(async (req, res) => {
   const { targetType, targetId } = req.params;
   const { periodId } = req.query;
 
+  const schoolId = req.schoolId || req.user?.schoolId;
+  if (!req.isSuperadmin && !schoolId) {
+    res.status(403);
+    throw new Error("School context required for accessing rating statistics");
+  }
+
   const query = { targetType, targetId };
-  if (!req.isSuperadmin && req.user?.schoolId) {
-    query.schoolId = req.user.schoolId;
+  if (!req.isSuperadmin) {
+    query.school = schoolId;
   }
   if (periodId) {
     query.ratingPeriod = periodId;
@@ -782,22 +748,20 @@ const getRatingStatsSummary = asyncHandler(async (req, res) => {
     query.school = req.schoolId;
   }
 
+  let questions = [];
   if (periodId) {
     query.ratingPeriod = periodId;
 
-    if (!req.isSuperadmin) {
-      const periodSchoolCheck = await RatingPeriod.findOne({
-        _id: periodId,
-        $or: [
-          { schools: req.schoolId },
-          { "schools.0": { $exists: false } }
-        ]
-      }).lean();
+    const ratingPeriod = await RatingPeriod.findOne(
+      periodScope(req, { _id: periodId }, { allowGlobal: true })
+    ).lean();
 
-      if (!periodSchoolCheck) {
-        res.status(403);
-        throw new Error("You do not have permission to access this rating period");
-      }
+    if (!ratingPeriod) {
+      res.status(403);
+      throw new Error("You do not have permission to access this rating period");
+    }
+    if (ratingPeriod.questions) {
+      questions = ratingPeriod.questions;
     }
   }
 
@@ -805,17 +769,9 @@ const getRatingStatsSummary = asyncHandler(async (req, res) => {
     query.targetType = targetType;
   }
 
-  let questions = [];
-  if (periodId) {
-    const ratingPeriod = await RatingPeriod.findById(periodId).lean();
-    if (ratingPeriod && ratingPeriod.questions) {
-      questions = ratingPeriod.questions;
-    }
-  }
-
   const ratings = await StudentRating.find(query)
     .populate("school", "name")
-    .populate("direction", "name")
+    .populate({ path: "direction", select: "name", strictPopulate: false })
     .populate("student", "name direction school")
     .lean();
 
@@ -984,7 +940,14 @@ const getRatingStatsSummary = asyncHandler(async (req, res) => {
 
 // Get questions for a rating period (Admin management)
 const getRatingQuestionsForAdmin = asyncHandler(async (req, res) => {
-  const ratingPeriod = await RatingPeriod.findById(req.params.periodId);
+  if (!req.isSuperadmin && !req.schoolId) {
+    res.status(403);
+    throw new Error("School context required for accessing rating questions");
+  }
+
+  const ratingPeriod = await RatingPeriod.findOne(
+    periodScope(req, { _id: req.params.periodId }, { allowGlobal: true })
+  );
 
   if (!ratingPeriod) {
     res.status(404);
@@ -1002,7 +965,14 @@ const getRatingQuestionsForAdmin = asyncHandler(async (req, res) => {
 
 // Get questions for a rating period (Student submission)
 const getRatingQuestionsForStudent = asyncHandler(async (req, res) => {
-  const ratingPeriod = await RatingPeriod.findById(req.params.periodId);
+  if (!req.isSuperadmin && !req.schoolId) {
+    res.status(403);
+    throw new Error("School context required for accessing rating questions");
+  }
+
+  const ratingPeriod = await RatingPeriod.findOne(
+    periodScope(req, { _id: req.params.periodId }, { allowGlobal: true })
+  );
 
   if (!ratingPeriod) {
     res.status(404);

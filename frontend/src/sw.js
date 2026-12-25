@@ -4,7 +4,7 @@ import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
 precacheAndRoute(self.__WB_MANIFEST || []);
 cleanupOutdatedCaches();
 
-const SW_VERSION = '1.2.0';
+const SW_VERSION = '1.2.1';
 const CACHE_NAMES = {
   static: `gb-static-${SW_VERSION}`,
   dynamic: `gb-dynamic-${SW_VERSION}`,
@@ -111,6 +111,7 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/src/') || url.pathname.startsWith('/@') || url.pathname.startsWith('/node_modules/')) return;
 
   // Network First for Navigation and API
   if (event.request.mode === 'navigate' || API_PATHS.some(p => url.pathname.includes(p))) {

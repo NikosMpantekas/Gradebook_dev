@@ -12,9 +12,7 @@ const getStudents = async (token) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
       },
       params: {
         _t: new Date().getTime() // Cache buster
@@ -62,9 +60,7 @@ const getStudentsBySubject = async (subjectId, token) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
       },
       params: {
         _t: new Date().getTime() // Cache buster
@@ -139,9 +135,7 @@ const getStudentsByDirection = async (directionId, token) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
       },
       params: {
         _t: new Date().getTime() // Cache buster
@@ -191,9 +185,7 @@ const getStudentsForTeacher = async (token) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
       },
       params: {
         _t: new Date().getTime() // Cache buster
@@ -243,9 +235,7 @@ const getStudentsBySubjectForTeacher = async (subjectId, token) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`,
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
       },
       params: {
         _t: new Date().getTime() // Cache buster

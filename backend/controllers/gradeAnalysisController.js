@@ -23,9 +23,13 @@ const getStudentPeriodAnalysis = asyncHandler(async (req, res) => {
       throw new Error('Student ID, start date, and end date are required');
     }
 
-    // Verify student exists and user has permission to view
-    const student = await User.findById(studentId);
-    if (!student || student.role !== 'student') {
+    // Verify student exists in caller's school and strip sensitive fields
+    const studentQuery = { _id: studentId, role: 'student' };
+    if (req.user.role !== 'superadmin') {
+      studentQuery.schoolId = req.user.schoolId;
+    }
+    const student = await User.findOne(studentQuery).select('_id name email schoolId');
+    if (!student) {
       res.status(404);
       throw new Error('Student not found');
     }
@@ -70,11 +74,13 @@ const getStudentPeriodAnalysis = asyncHandler(async (req, res) => {
 
     console.log(`[GradeAnalysis] Date range:`, { startDate: parsedStartDate, endDate: parsedEndDate });
 
+    const targetSchoolId = req.user.role === 'superadmin' ? student.schoolId : req.user.schoolId;
+
     // Get grades for student in the specified period
     // For teachers: only grades for subjects they teach to this student
     let gradeQuery = {
       student: studentId,
-      schoolId: req.user.schoolId,
+      schoolId: targetSchoolId,
       date: { $gte: parsedStartDate, $lte: parsedEndDate }
     };
     
@@ -82,7 +88,7 @@ const getStudentPeriodAnalysis = asyncHandler(async (req, res) => {
     if (req.user.role === 'teacher' && teacherSubjects.length > 0) {
       const subjectObjects = await Subject.find({
         name: { $in: teacherSubjects },
-        schoolId: req.user.schoolId
+        schoolId: targetSchoolId
       });
       const subjectIds = subjectObjects.map(s => s._id);
       gradeQuery.subject = { $in: subjectIds };
@@ -98,7 +104,11 @@ const getStudentPeriodAnalysis = asyncHandler(async (req, res) => {
 
     if (studentGrades.length === 0) {
       return res.status(200).json({
-        student,
+        student: {
+          _id: student._id,
+          name: student.name,
+          email: student.email
+        },
         dateRange: { startDate: parsedStartDate, endDate: parsedEndDate },
         subjectAnalysis: {},
         totalGrades: 0,
@@ -120,7 +130,7 @@ const getStudentPeriodAnalysis = asyncHandler(async (req, res) => {
     const subjectIds = Object.values(subjectGroups).map(grades => grades[0].subject?._id).filter(Boolean);
     const averages = await Grade.aggregate([
       { $match: {
-        schoolId: Grade.schema.path('schoolId').cast(req.user.schoolId),
+        schoolId: Grade.schema.path('schoolId').cast(targetSchoolId),
         subject: { $in: subjectIds },
         date: gradeQuery.date
       } },
@@ -182,6 +192,7 @@ const getStudentPeriodAnalysis = asyncHandler(async (req, res) => {
 
   } catch (error) {
     console.error('[GradeAnalysis] Error in getStudentPeriodAnalysis:', error);
+    if (res.statusCode >= 400) throw error;
     res.status(500);
     throw new Error('Error retrieving student grade analysis');
   }

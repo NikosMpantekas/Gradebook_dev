@@ -303,6 +303,8 @@ function App() {
   }, [configInitialized]);
 
   // Define the router with modern Data Router API
+  const hasUser = Boolean(user);
+  const userRole = user?.role;
   const router = useMemo(
     () =>
       createBrowserRouter(
@@ -324,17 +326,17 @@ function App() {
             <Route
               path="/"
               element={
-                !user ? (
+                !hasUser ? (
                   <Navigate to="/home" replace />
-                ) : user.role === "superadmin" ? (
+                ) : userRole === "superadmin" ? (
                   <Navigate to="/superadmin/dashboard" replace />
-                ) : user.role === "admin" ? (
+                ) : userRole === "admin" ? (
                   <Navigate to="/app/admin" replace />
-                ) : user.role === "teacher" ? (
+                ) : userRole === "teacher" ? (
                   <Navigate to="/app/teacher" replace />
-                ) : user.role === "student" ? (
+                ) : userRole === "student" ? (
                   <Navigate to="/app/student" replace />
-                ) : user.role === "parent" ? (
+                ) : userRole === "parent" ? (
                   <Navigate to="/app/parent" replace />
                 ) : (
                   <Navigate to="/login" replace />
@@ -346,15 +348,15 @@ function App() {
             <Route
               path="/app/dashboard"
               element={
-                !user?.role ? (
+                !userRole ? (
                   <Navigate to="/login" replace />
-                ) : user.role === "admin" ? (
+                ) : userRole === "admin" ? (
                   <Navigate to="/app/admin" replace />
-                ) : user.role === "teacher" ? (
+                ) : userRole === "teacher" ? (
                   <Navigate to="/app/teacher" replace />
-                ) : user.role === "student" ? (
+                ) : userRole === "student" ? (
                   <Navigate to="/app/student" replace />
-                ) : user.role === "parent" ? (
+                ) : userRole === "parent" ? (
                   <Navigate to="/app/parent" replace />
                 ) : (
                   <Navigate to="/login" replace />
@@ -854,7 +856,7 @@ function App() {
           </Route>,
         ),
       ),
-    [user],
+    [hasUser, userRole],
   );
 
   return (

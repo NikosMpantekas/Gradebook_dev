@@ -110,6 +110,8 @@ app.use("/api", limiter);
 
 const allowedOrigins = [
   process.env.FRONTEND_URL, // Environment variable if set
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
   "http://localhost:5000", // Local development
   "https://localhost:5000", // Local HTTPS development
 ];
@@ -174,6 +176,7 @@ const corsOptions = {
     "x-frontend-url",
     "x-request-id",
     "cache-control",
+    "pragma",
     "Access-Control-Allow-Origin",
     "Access-Control-Allow-Methods",
     "Access-Control-Allow-Headers",

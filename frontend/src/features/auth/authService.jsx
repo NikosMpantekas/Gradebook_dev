@@ -282,8 +282,7 @@ const getUserData = async (token) => {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache',
-      'Pragma': 'no-cache'
+      'Cache-Control': 'no-cache'
     },
     timeout: 10000
   };

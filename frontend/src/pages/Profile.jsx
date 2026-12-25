@@ -110,20 +110,6 @@ const Profile = () => {
 
   const [errors, setErrors] = useState({});
 
-  // Robust fallback: if user has a schoolId but no explicit schoolName, fetch fully populated me profile
-  // This bypasses the Service Worker cache which might be intercepting initial logins
-  useEffect(() => {
-    if (
-      user &&
-      user.role !== "superadmin" &&
-      user.schoolId &&
-      !user.schoolName &&
-      !user.school
-    ) {
-      dispatch(getUserData());
-    }
-  }, [user, dispatch]);
-
   useEffect(() => {
     if (!user) {
       navigate("/login");

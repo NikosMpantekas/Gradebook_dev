@@ -303,9 +303,26 @@ const getSchoolsByIds = asyncHandler(async (req, res) => {
       return res.json({ branches: [], schools: [] });
     }
     
-    const schools = await School.find({
-      _id: { $in: validIds }
-    }).select("_id name");
+    const query = { _id: { $in: validIds } };
+    if (req.user.role !== "superadmin") {
+      if (!req.user.schoolId) {
+        return res.json({ branches: [], schools: [], branchMap: {}, schoolMap: {} });
+      }
+      const userSchool = await School.findById(req.user.schoolId)
+        .select("_id parentCluster schoolDomain emailDomain")
+        .lean();
+      if (!userSchool) {
+        return res.json({ branches: [], schools: [], branchMap: {}, schoolMap: {} });
+      }
+      const clusterRoot = userSchool.parentCluster || userSchool._id;
+      const allowed = [{ _id: userSchool._id }, { parentCluster: clusterRoot }];
+      if (userSchool.parentCluster) allowed.push({ _id: userSchool.parentCluster });
+      if (userSchool.schoolDomain) allowed.push({ schoolDomain: userSchool.schoolDomain });
+      if (userSchool.emailDomain) allowed.push({ emailDomain: userSchool.emailDomain });
+      query.$or = allowed;
+    }
+
+    const schools = await School.find(query).select("_id name");
     
     const branchMap = {};
     schools.forEach(school => {

@@ -115,8 +115,15 @@ const deleteSubscription = asyncHandler(async (req, res) => {
     throw new Error('Subscription not found');
   }
 
-  // Ensure user can only delete their own subscriptions
-  if (subscription.user.toString() !== req.user.id && req.user.role !== 'admin') {
+  // Ensure user can only delete their own subscriptions, or admins within the same school
+  const isOwner = subscription.user.toString() === req.user.id;
+  const isSameSchoolAdmin =
+    req.user.role === 'admin' &&
+    subscription.schoolId &&
+    req.user.schoolId &&
+    subscription.schoolId.toString() === req.user.schoolId.toString();
+
+  if (!isOwner && !isSameSchoolAdmin && req.user.role !== 'superadmin') {
     res.status(403);
     throw new Error('Not authorized');
   }
