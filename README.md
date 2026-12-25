@@ -3,7 +3,7 @@
   <p>Multi-tenant school administration PWA for grades, attendance, schedules, payments, and notifications.</p>
 
   [![Netlify Status](https://api.netlify.com/api/v1/badges/0e7aa32e-58a7-4bd1-83ce-8cf88e23c4b0/deploy-status)](https://app.netlify.com/projects/gradebookbeta/deploys)
-  [![API Status](https://img.shields.io/website?url=https%3A%2F%2Fbackend.gradebook.pro%2Fapi%2Fhealth&up_message=online&down_message=nobueno&label=api)](https://backend.gradebook.pro/api/health)
+  [![API Status](https://img.shields.io/website?url=https%3A%2F%2Fbackend.gradebook.pro%2Fapi%2Fhealth&up_message=online&down_message=nobueno&label=Backend)](https://backend.gradebook.pro/api/health)
   [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 </div>
 
