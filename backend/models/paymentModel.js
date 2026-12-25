@@ -66,7 +66,8 @@ const paymentSchema = mongoose.Schema(
     paymentMethod: {
       type: String,
       enum: ['cash', 'bank_transfer', 'card', 'check', 'other'],
-      default: null
+      set: (v) => (v === '' || v === null ? undefined : v),
+      default: undefined
     }
   },
   {

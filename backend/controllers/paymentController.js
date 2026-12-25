@@ -2,6 +2,14 @@ const asyncHandler = require('../utils/asyncHandler');
 const Payment = require('../models/paymentModel');
 const User = require('../models/userModel');
 
+const withEffectiveStatus = (doc, now) => {
+  const obj = doc.toObject ? doc.toObject() : { ...doc };
+  if (obj.status === 'pending' && obj.dueDate && new Date(obj.dueDate) < now) {
+    obj.status = 'overdue';
+  }
+  return obj;
+};
+
 // @desc    Get all payments for school (Admin only)
 // @route   GET /api/payments
 // @access  Private (Admin)
@@ -11,11 +19,23 @@ const getPayments = asyncHandler(async (req, res) => {
   const limit = parseInt(req.query.limit) || 20;
   const skip = (page - 1) * limit;
 
+  const now = new Date();
+
   // Build query
   let query = { schoolId: req.user.schoolId };
 
   if (status && status !== 'all') {
-    query.status = status;
+    if (status === 'overdue') {
+      query.$or = [
+        { status: 'overdue' },
+        { status: 'pending', dueDate: { $lt: now } }
+      ];
+    } else if (status === 'pending') {
+      query.status = 'pending';
+      query.dueDate = { $gte: now };
+    } else {
+      query.status = status;
+    }
   }
   
   if (student) {
@@ -38,7 +58,7 @@ const getPayments = asyncHandler(async (req, res) => {
   const total = await Payment.countDocuments(query);
 
   const responseData = {
-    payments,
+    payments: payments.map((p) => withEffectiveStatus(p, now)),
     pagination: {
       page,
       limit,
@@ -89,12 +109,13 @@ const getStudentPayments = asyncHandler(async (req, res) => {
     query.paymentPeriod = { $regex: `^${year}-` };
   }
 
+  const now = new Date();
   const payments = await Payment.find(query)
     .populate('recordedBy', 'name')
     .sort({ paymentPeriod: -1 });
 
   res.status(200).json({
-    payments,
+    payments: payments.map((p) => withEffectiveStatus(p, now)),
     pagination: {
       page: 1,
       limit: payments.length,
@@ -314,11 +335,18 @@ const getPaymentStats = asyncHandler(async (req, res) => {
     matchQuery.paymentPeriod = period;
   }
 
+  const now = new Date();
   const stats = await Payment.aggregate([
     { $match: matchQuery },
     {
       $group: {
-        _id: '$status',
+        _id: {
+          $cond: [
+            { $and: [{ $eq: ['$status', 'pending'] }, { $lt: ['$dueDate', now] }] },
+            'overdue',
+            '$status'
+          ]
+        },
         count: { $sum: 1 }
       }
     }
