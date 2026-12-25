@@ -34,7 +34,6 @@ const auditLogSchema = mongoose.Schema(
       type: Date,
       default: Date.now,
       required: true,
-      index: true,
     },
     // Type of operation
     operation: {
@@ -99,6 +98,7 @@ auditLogSchema.index({ entity: 1, entityId: 1, occurredAt: -1 });
 auditLogSchema.index({ actorUserId: 1, occurredAt: -1 });
 auditLogSchema.index({ schoolId: 1, occurredAt: -1 });
 auditLogSchema.index({ operation: 1, reasonCode: 1 });
+auditLogSchema.index({ occurredAt: 1 }, { expireAfterSeconds: 180 * 24 * 60 * 60 });
 
 // Static method to log an audit entry
 auditLogSchema.statics.logAction = async function(auditData) {

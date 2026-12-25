@@ -4,17 +4,15 @@ import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
 precacheAndRoute(self.__WB_MANIFEST || []);
 cleanupOutdatedCaches();
 
-const SW_VERSION = '1.2.1';
+const SW_VERSION = '1.2.2';
 const CACHE_NAMES = {
   static: `gb-static-${SW_VERSION}`,
   dynamic: `gb-dynamic-${SW_VERSION}`,
-  data: `gb-data-${SW_VERSION}`,
   icons: 'gb-icons'
 };
 
 const STATIC_ASSETS = ['/', '/index.html', '/manifest.json'];
 const ICON_FILES = ['/favicon.ico', '/logo192.png', '/logo512.png', '/apple-touch-icon.png'];
-const API_PATHS = ['/api/users', '/api/schools', '/api/directions', '/api/subjects', '/api/grades', '/api/notifications'];
 
 // --- PLATFORM & NOTIFICATION HELPERS ---
 class NotificationManager {
@@ -111,20 +109,17 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/src/') || url.pathname.startsWith('/@') || url.pathname.startsWith('/node_modules/')) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
+  ) return;
 
-  // Network First for Navigation and API
-  if (event.request.mode === 'navigate' || API_PATHS.some(p => url.pathname.includes(p))) {
+  // Network First for Navigation
+  if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then(res => {
-          if (res.status === 200 && event.request.method === 'GET') {
-            const clone = res.clone();
-            caches.open(CACHE_NAMES.data).then(c => c.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(() => caches.match(event.request))
+      fetch(event.request).catch(() => caches.match('/index.html'))
     );
     return;
   }
