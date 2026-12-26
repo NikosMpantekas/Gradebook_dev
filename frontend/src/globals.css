@@ -3,57 +3,29 @@
 @tailwind components;
 @tailwind utilities;
 
-/* =========================================
-   Theme tokens (shadcn/ui + Tailwind HSL)
-   ========================================= */
 @layer base {
   :root {
-    /* Default Ocean Blue Theme - will be overridden by ThemeProvider */
     --background: 0 0% 100%;
     --foreground: 240 10% 3.9%;
-
     --card: 0 0% 100%;
     --card-foreground: 240 10% 3.9%;
-
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 3.9%;
-
     --primary: 207 56% 46%;
     --primary-foreground: 0 0% 100%;
-
     --secondary: 240 4.8% 95.9%;
     --secondary-foreground: 240 5.9% 10%;
-
     --muted: 240 4.8% 95.9%;
     --muted-foreground: 240 3.8% 46.1%;
-
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
-
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     --ring: 207 56% 46%;
-
     --radius: 0.75rem;
 
-    /* Subtle premium gradients with gentle blending */
-    --gradient-primary: linear-gradient(135deg, hsl(var(--primary) / 0.6) 0%, hsl(var(--accent) / 0.4) 100%);
-    --gradient-secondary: linear-gradient(135deg, hsl(var(--secondary) / 0.8) 0%, hsl(var(--muted) / 0.6) 100%);
-    --gradient-background: linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--secondary) / 0.15) 100%);
-
-    --shadow-sm: 0 2px 4px -1px hsl(var(--primary) / 0.1), 0 1px 2px -1px hsl(var(--primary) / 0.06);
-    --shadow-md: 0 4px 6px -1px hsl(var(--primary) / 0.1), 0 2px 4px -1px hsl(var(--primary) / 0.06);
-    --shadow-lg: 0 10px 15px -3px hsl(var(--primary) / 0.1), 0 4px 6px -2px hsl(var(--primary) / 0.05);
-    --shadow-xl: 0 20px 25px -5px hsl(var(--primary) / 0.1), 0 10px 10px -5px hsl(var(--primary) / 0.04);
-
-    --glass-backdrop: backdrop-blur(12px) saturate(180%);
-    --glass-background: hsla(var(--background), 0.8);
-    --glass-border: 1px solid hsla(var(--border), 0.2);
-
-    /* Sidebar colors that adapt to theme */
     --sidebar-background: var(--card);
     --sidebar-foreground: var(--card-foreground);
     --sidebar-primary: var(--primary);
@@ -63,18 +35,13 @@
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
 
-    /* Semantic notification colors that adapt to theme */
     --success: 142 70% 49%;
-    /* Default green success */
     --success-foreground: 355 20% 98%;
     --warning: 38 92% 50%;
-    /* Default amber warning */
     --warning-foreground: 0 0% 0%;
     --info: 217 91% 60%;
-    /* Default blue info */
     --info-foreground: 0 0% 98%;
     --error: 0 84% 60%;
-    /* Default red error */
     --error-foreground: 0 0% 98%;
 
     --chart-1: 207 56% 46%;
@@ -86,30 +53,21 @@
 
   :root.dark, html.dark {
     --background: 220 13% 11%;
-
     --foreground: 0 0% 100%;
-
     --card: 220 13% 18%;
     --card-foreground: 0 0% 100%;
-
     --popover: 220 13% 18%;
     --popover-foreground: 0 0% 100%;
-
     --primary: 207 56% 46%;
     --primary-foreground: 0 0% 100%;
-
     --secondary: 220 13% 22%;
     --secondary-foreground: 0 0% 100%;
-
     --muted: 220 13% 18%;
     --muted-foreground: 220 13% 86%;
-
     --accent: 220 13% 25%;
     --accent-foreground: 0 0% 100%;
-
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-
     --border: 220 13% 12%;
     --input: 220 13% 18%;
     --ring: 207 56% 46%;
@@ -123,18 +81,13 @@
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 91.2% 59.8%;
 
-    /* Dark mode semantic notification colors */
     --success: 142 76% 73%;
-    /* Brighter green for dark */
     --success-foreground: 142 10% 15%;
     --warning: 38 95% 69%;
-    /* Brighter amber for dark */
     --warning-foreground: 20 14% 4%;
     --info: 217 91% 73%;
-    /* Brighter blue for dark */
     --info-foreground: 222 84% 5%;
     --error: 0 93% 73%;
-    /* Brighter red for dark */
     --error-foreground: 0 13% 6%;
 
     --chart-1: 207 56% 56%;
@@ -143,154 +96,66 @@
     --chart-4: 217 91% 73%;
     --chart-5: 270 80% 75%;
   }
-}
 
-/* =========================================
-   Base element rules and utilities
-   ========================================= */
-@layer base {
   * {
     @apply border-border;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
-  html {
-    /* Prevent layout shifts */
-    overflow-x: hidden;
-    margin: 0;
-    padding: 0;
+  *::-webkit-scrollbar {
+    display: none;
   }
 
-  body {
-    @apply bg-background text-foreground;
-    /* Prevent horizontal scrollbar from appearing */
-    overflow-x: hidden;
-    /* Ensure body doesn't shift */
-    margin: 0;
-    padding: 0;
-  }
-
-  /* Hide scrollbars globally (desktop & mobile) but keep scrolling functional */
   html,
   body,
   #root {
-    -ms-overflow-style: none;
-    /* IE and Edge */
-    scrollbar-width: none;
-    /* Firefox */
+    min-height: 100vh;
+    overflow-x: hidden;
   }
 
-  html::-webkit-scrollbar,
-  body::-webkit-scrollbar,
-  #root::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-    background: transparent;
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    overflow-y: auto;
   }
 
-  /* Utility to hide scrollbar on specific containers if needed */
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+  #root {
+    width: 100%;
+    position: relative;
   }
 
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-    background: transparent;
-  }
-
-  /* Prevent body from shifting when modals are open */
   body[style*="overflow: hidden"] {
     padding-right: 0 !important;
     margin-right: 0 !important;
   }
 
-  /* Ensure dropdowns and modals don't cause layout shifts */
-  [data-radix-popper-content-wrapper] {
-    position: fixed !important;
-  }
-
-  /* Prevent any potential horizontal overflow */
-  .overflow-x-hidden {
-    overflow-x: hidden !important;
-  }
-
-  /* Ensure the main layout container is stable */
-  #root {
-    overflow-x: hidden;
-    width: 100%;
-    position: relative;
-  }
-
-  /* Prevent any potential layout shifts from Material-UI components */
-  .MuiModal-root,
-  .MuiPopover-root,
-  .MuiMenu-root,
-  .MuiBackdrop-root {
-    position: fixed !important;
-  }
-
-  /* Ensure all fixed positioned elements don't cause shifts */
-  [style*="position: fixed"] {
-    position: fixed !important;
-  }
-
-  /* Ensure the layout is completely stable */
-  .layout-stable {
-    overflow-x: hidden !important;
-    position: relative !important;
-  }
-
-  /* Ensure tooltips don't cause shifts */
+  [data-radix-popper-content-wrapper],
   [data-radix-tooltip-content] {
     position: fixed !important;
   }
 
-  /* Prevent any potential horizontal shifts */
-  .no-horizontal-shift {
-    transform: translateX(0) !important;
-    left: 0 !important;
-    right: auto !important;
+  .layout-stable {
+    overflow-x: hidden !important;
+    position: relative !important;
   }
 }
 
-/* =========================================
-   Global CSS for animations
-   ========================================= */
-
-/* Slide in from left */
-@keyframes slideInLeft {
-  from {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+/* Active animations */
+@keyframes slide-in-from-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
 }
 
-/* Slide in from left for sidebar */
-.slide-in-left {
-  animation: slideInLeft 0.3s ease-out;
+@keyframes slide-out-to-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
 }
 
-/* Slide out to left for sidebar */
-.slide-out-left {
-  animation: slideOutLeft 0.3s ease-in;
-}
-
-/* Enhanced sidebar animations that work with Sheet component */
 .sidebar-animation {
-  /* Override default Sheet animations for better control */
   animation-duration: 0.3s !important;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
-/* Enhance the built-in Sheet slide animations */
 .sidebar-animation[data-state="open"] {
   animation-name: slide-in-from-left !important;
 }
@@ -299,319 +164,22 @@
   animation-name: slide-out-to-left !important;
 }
 
-/* Slide out to left */
-@keyframes slideOutLeft {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-
-  to {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-}
-
-/* Sheet component slide animations */
-@keyframes slide-in-from-left {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(0);
-  }
-}
-
-@keyframes slide-out-to-left {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-/* Fade in/out */
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes fadeOut {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
-/* Dropdown slide */
+.fade-in { animation: fadeIn 0.2s ease-out; }
+.fade-out { animation: fadeOut 0.2s ease-in; }
+
 @keyframes dropdownSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes dropdownSlideOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-
-/* Page items and panels */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeInUpStagger {
-  0% {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes panelSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(30px) scale(0.95);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Card hover */
-@keyframes cardHover {
-  0% {
-    transform: translateY(0) scale(1);
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  }
-
-  100% {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  }
-}
-
-/* =========================================
-   Premium Visual Effects & Utilities
-   ========================================= */
-
-/* Premium gradient backgrounds */
-.gradient-primary {
-  background: var(--gradient-primary);
-}
-
-.gradient-secondary {
-  background: var(--gradient-secondary);
-}
-
-.gradient-background {
-  background: var(--gradient-background);
-}
-
-/* Glass morphism effects */
-.glass-card {
-  background: var(--glass-background);
-  backdrop-filter: var(--glass-backdrop);
-  border: var(--glass-border);
-  box-shadow: var(--shadow-lg);
-}
-
-.glass-subtle {
-  background: hsla(var(--background), 0.6);
-  backdrop-filter: blur(8px) saturate(150%);
-  border: 1px solid hsla(var(--border), 0.1);
-}
-
-/* Premium shadows */
-.shadow-premium-sm {
-  box-shadow: var(--shadow-sm);
-}
-
-.shadow-premium-md {
-  box-shadow: var(--shadow-md);
-}
-
-.shadow-premium-lg {
-  box-shadow: var(--shadow-lg);
-}
-
-.shadow-premium-xl {
-  box-shadow: var(--shadow-xl);
-}
-
-/* Enhanced card styles */
-.premium-card {
-  background: linear-gradient(135deg,
-      hsl(var(--card)) 0%,
-      hsl(var(--secondary) / 0.5) 100%);
-  border: 1px solid hsl(var(--border) / 0.5);
-  box-shadow: var(--shadow-md);
-  border-radius: var(--radius);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.premium-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-xl);
-  border-color: hsl(var(--primary) / 0.3);
-}
-
-/* Premium button styles */
-.btn-premium {
-  background: var(--gradient-primary);
-  color: hsl(var(--primary-foreground));
-  border: none;
-  border-radius: var(--radius);
-  padding: 0.75rem 1.5rem;
-  font-weight: 600;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: var(--shadow-md);
-  position: relative;
-  overflow: hidden;
-}
-
-.btn-premium::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s;
-}
-
-.btn-premium:hover::before {
-  left: 100%;
-}
-
-.btn-premium:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lg);
-}
-
-/* Premium input styles */
-.input-premium {
-  background: hsl(var(--input) / 0.5);
-  border: 2px solid hsl(var(--border) / 0.3);
-  border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(4px);
-}
-
-.input-premium:focus {
-  outline: none;
-  border-color: hsl(var(--primary) / 0.5);
-  box-shadow: 0 0 0 4px hsl(var(--primary) / 0.1);
-  background: hsl(var(--background));
-}
-
-/* Elegant borders and dividers */
-.border-gradient {
-  border: 1px solid transparent;
-  background: linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box,
-    var(--gradient-primary) border-box;
-}
-
-.divider-elegant {
-  height: 1px;
-  background: linear-gradient(90deg,
-      transparent 0%,
-      hsl(var(--border)) 20%,
-      hsl(var(--primary) / 0.3) 50%,
-      hsl(var(--border)) 80%,
-      transparent 100%);
-}
-
-/* Premium text effects */
-.text-gradient {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 700;
-}
-
-.text-shimmer {
-  background: linear-gradient(90deg,
-      hsl(var(--foreground)) 0%,
-      hsl(var(--primary)) 50%,
-      hsl(var(--foreground)) 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: shimmer 3s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-
-  0%,
-  100% {
-    background-position: 200% 0;
-  }
-
-  50% {
-    background-position: -200% 0;
-  }
-}
-
-/* =========================================
-   Animation helper classes
-   ========================================= */
-.sidebar-slide-in {
-  animation: slideInLeft 0.3s ease-out;
-}
-
-.sidebar-slide-out {
-  animation: slideOutLeft 0.3s ease-in;
-}
-
-.fade-in {
-  animation: fadeIn 0.2s ease-out;
-}
-
-.fade-out {
-  animation: fadeOut 0.2s ease-in;
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .dropdown-slide-in {
@@ -619,52 +187,6 @@
   transform-origin: top center;
 }
 
-.dropdown-slide-out {
-  animation: dropdownSlideOut 0.2s ease-in;
-  transform-origin: top center;
-}
-
-/* Unified animation classes */
-.fade-in-up {
-  animation: fadeInUp 0.6s ease-out forwards;
-}
-
-.fade-in-up-stagger {
-  animation: fadeInUpStagger 0.6s ease-out forwards;
-}
-
-.panel-slide-in {
-  animation: panelSlideIn 0.5s ease-out forwards;
-}
-
-/* Simple fade-in animation for dashboard cards */
-@keyframes simpleFadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-.simple-fade-in {
-  animation: simpleFadeIn 0.6s ease-out forwards;
-}
-
-.card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.card-hover:hover {
-  animation: cardHover 0.3s ease-out forwards;
-}
-
-/* ================================
-   Sleek logout transition
-   - Fades content slightly and adds a gentle blur
-   - Shows a dim, subtle overlay
-   ================================ */
 .logout-fade #root {
   transition: filter 0.35s ease, opacity 0.35s ease;
   filter: blur(3px);
@@ -677,223 +199,77 @@
   z-index: 9999;
   pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.35) 60%, rgba(0, 0, 0, 0.55) 100%);
-  animation: logoutOverlayFade 0.35s ease forwards;
+  animation: fadeIn 0.35s ease forwards;
 }
 
-@keyframes logoutOverlayFade {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-/* No animation class - completely disables animations and transitions */
 .no-animation {
   animation: none !important;
   transition: none !important;
   transform: none !important;
 }
 
-/* Custom scrollbar styles for sidebar */
+/* Thin scrollbar opt-in for sidebar */
 .scrollbar-thin {
   scrollbar-width: thin;
 }
 
 .scrollbar-thin::-webkit-scrollbar {
+  display: block;
   width: 6px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-track {
+.scrollbar-thin::-webkit-scrollbar-track,
+.scrollbar-track-transparent::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb {
+.scrollbar-thin::-webkit-scrollbar-thumb,
+.scrollbar-thumb-border::-webkit-scrollbar-thumb {
   background-color: hsl(var(--border));
   border-radius: 3px;
   border: 1px solid transparent;
   background-clip: content-box;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background-color: hsl(var(--primary) / 0.5);
-}
-
-.scrollbar-track-transparent::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-thumb-border::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--border));
-}
-
+.scrollbar-thin::-webkit-scrollbar-thumb:hover,
 .scrollbar-thumb-primary\/50::-webkit-scrollbar-thumb:hover {
   background-color: hsl(var(--primary) / 0.5);
 }
 
-/* Stagger helpers */
-.stagger-1 {
-  animation-delay: 0.1s;
-}
+/* Accessibility: font size scaling (pins header/sidebar chrome to px) */
+html.font-size-sm { font-size: 14px; }
+html.font-size-md { font-size: 16px; }
+html.font-size-lg { font-size: 18px; }
+html.font-size-xl { font-size: 20px; }
 
-.stagger-2 {
-  animation-delay: 0.2s;
-}
-
-.stagger-3 {
-  animation-delay: 0.3s;
-}
-
-.stagger-4 {
-  animation-delay: 0.4s;
-}
-
-.stagger-5 {
-  animation-delay: 0.5s;
-}
-
-.stagger-6 {
-  animation-delay: 0.6s;
-}
-
-/* Hide scrollbars globally (fallbacks) */
-* {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-*::-webkit-scrollbar {
-  display: none;
-}
-
-/* ================================
-   Global card background — solid, no hue bleed
-   Cards use the --card token directly so they sit cleanly
-   on top of any background without colour shifting.
-   ================================ */
-[data-card],
-.bg-card,
-[class*="bg-card"] {
-  background-color: hsl(var(--card)) !important;
-  backdrop-filter: none !important;
-  border-color: hsl(var(--border)) !important;
-}
-
-/* ================================
-   High Contrast theme overrides
-   - Hard borders and solid card backgrounds
-   ================================ */
-.theme-high-contrast [data-card],
-.theme-high-contrast .bg-card,
-.theme-high-contrast [class*="bg-card"] {
-  background-color: hsl(var(--card)) !important;
-  backdrop-filter: none !important;
-  border-color: hsl(var(--border)) !important;
-}
-
-/* ================================
-   Accessibility: Font Size Scaling
-   ================================ */
-html.font-size-sm {
-  font-size: 14px;
-}
-
-html.font-size-md {
-  font-size: 16px;
-}
-
-html.font-size-lg {
-  font-size: 18px;
-}
-
-html.font-size-xl {
-  font-size: 20px;
-}
-
-/* Pin structural layout elements to fixed pixel sizes
-   so only text content scales, not the app chrome.
-   Targets: header (h-14), sidebar (w-64), content margins (mt-14, lg:ml-64). */
-html.font-size-sm header,
-html.font-size-lg header,
-html.font-size-xl header {
+:is(html.font-size-sm, html.font-size-lg, html.font-size-xl) header,
+:is(html.font-size-sm, html.font-size-lg, html.font-size-xl) header > div {
   height: 56px !important;
   min-height: 56px !important;
 }
 
-html.font-size-sm header>div,
-html.font-size-lg header>div,
-html.font-size-xl header>div {
-  height: 56px !important;
-}
-
-/* Sidebar width stays at 256px */
-@media (min-width: 1024px) {
-
-  .w-64.fixed,
-  .w-64[class*="lg\:flex"],
-  html.font-size-sm .w-64.fixed,
-  html.font-size-md .w-64.fixed,
-  html.font-size-lg .w-64.fixed,
-  html.font-size-xl .w-64.fixed,
-  html.font-size-sm .w-64[class*="lg\:flex"],
-  html.font-size-md .w-64[class*="lg\:flex"],
-  html.font-size-lg .w-64[class*="lg\:flex"],
-  html.font-size-xl .w-64[class*="lg\:flex"] {
-    width: 256px !important;
-    min-width: 256px !important;
-  }
-
-  /* Header + main content: sidebar offset */
-  [class*="lg\:ml-64"],
-  html.font-size-sm [class*="lg\:ml-64"],
-  html.font-size-md [class*="lg\:ml-64"],
-  html.font-size-lg [class*="lg\:ml-64"],
-  html.font-size-xl [class*="lg\:ml-64"] {
-    margin-left: 256px !important;
-  }
-
-  header[class*="lg\:ml-64"],
-  html.font-size-sm header[class*="lg\:ml-64"],
-  html.font-size-md header[class*="lg\:ml-64"],
-  html.font-size-lg header[class*="lg\:ml-64"],
-  html.font-size-xl header[class*="lg\:ml-64"] {
-    width: calc(100% - 256px) !important;
-  }
-}
-
-/* Content top margin stays at 56px / 64px (header height) */
-[class*="mt-14"],
-html.font-size-sm [class*="mt-14"],
-html.font-size-md [class*="mt-14"],
-html.font-size-lg [class*="mt-14"],
-html.font-size-xl [class*="mt-14"] {
-  margin-top: 56px !important;
-}
-
-@media (min-width: 640px) {
-
-  [class*="sm\:mt-16"],
-  html.font-size-sm [class*="sm\:mt-16"],
-  html.font-size-md [class*="sm\:mt-16"],
-  html.font-size-lg [class*="sm\:mt-16"],
-  html.font-size-xl [class*="sm\:mt-16"] {
-    margin-top: 64px !important;
-  }
-}
-
-/* Prevent header items from wrapping or overflowing */
-html.font-size-sm header .flex.items-center,
-html.font-size-lg header .flex.items-center,
-html.font-size-xl header .flex.items-center {
+:is(html.font-size-sm, html.font-size-lg, html.font-size-xl) header .flex.items-center {
   flex-wrap: nowrap;
   overflow: hidden;
 }
 
-/* ================================
-   Accessibility: Reduce Motion
-   ================================ */
+@media (min-width: 1024px) {
+  .w-64.fixed,
+  .w-64[class*="lg\:flex"] {
+    width: 256px !important;
+    min-width: 256px !important;
+  }
+
+  [class*="lg\:ml-64"] {
+    margin-left: 256px !important;
+  }
+
+  header[class*="lg\:ml-64"] {
+    width: calc(100% - 256px) !important;
+  }
+}
+
+/* Accessibility: reduce motion */
 html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {
@@ -904,9 +280,7 @@ html.reduce-motion *::after {
   scroll-behavior: auto !important;
 }
 
-/* ================================
-   Accessibility: Dyslexia-Friendly Font
-   ================================ */
+/* Accessibility: dyslexia-friendly font */
 html.dyslexia-font,
 html.dyslexia-font * {
   font-family: 'OpenDyslexic', 'Comic Sans MS', sans-serif !important;

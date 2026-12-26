@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Palette, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "./button";
 import { CardTitle } from "./card";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -66,10 +66,10 @@ const ThemeSelector = () => {
                   variant="ghost"
                   onClick={() => switchTheme(themeId)}
                   className={cn(
-                    "premium-card h-auto p-3 w-full flex-col space-y-2 transition-all duration-300 relative overflow-hidden",
+                    "h-auto p-3 w-full flex-col space-y-2 rounded-lg bg-card transition-colors duration-150 relative overflow-hidden",
                     currentTheme === themeId
-                      ? "border-2 border-primary shadow-premium-lg"
-                      : "border-2 border-border/50 hover:border-primary/30 hover:shadow-premium-md",
+                      ? "border-2 border-primary shadow-sm"
+                      : "border border-border hover:border-primary/40",
                   )}
                 >
                   {/* Theme Preview */}
@@ -84,15 +84,12 @@ const ThemeSelector = () => {
 
                   {/* Active indicator */}
                   {currentTheme === themeId && (
-                    <div className="absolute top-0 right-1 z-10">
-                      <div className="w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                        <Check className="h-3 w-3 text-white" />
+                    <div className="absolute top-1 right-1 z-10">
+                      <div className="size-4 rounded-full bg-primary flex items-center justify-center">
+                        <Check className="size-3 text-primary-foreground" />
                       </div>
                     </div>
                   )}
-
-                  {/* Hover effect overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 </Button>
               </div>
             ))}
