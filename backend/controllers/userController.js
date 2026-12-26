@@ -553,6 +553,7 @@ const updateProfile = asyncHandler(async (req, res) => {
       user.avatar = req.body.avatar;
     }
 
+    let passwordChanged = false;
     if (req.body.newPassword || req.body.password) {
       const passwordToSet = req.body.newPassword || req.body.password;
       if (
@@ -563,9 +564,17 @@ const updateProfile = asyncHandler(async (req, res) => {
         throw new Error("Invalid current password");
       }
       user.password = passwordToSet;
+      user.sessionsRevokedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+      passwordChanged = true;
     }
 
     const updatedUser = await user.save();
+
+    let newRefreshToken;
+    if (passwordChanged) {
+      await RefreshSession.deleteMany({ userId: updatedUser._id });
+      newRefreshToken = await generateRefreshToken(updatedUser._id);
+    }
 
     const responseData = {
       success: true,
@@ -582,6 +591,7 @@ const updateProfile = asyncHandler(async (req, res) => {
       department: updatedUser.department || "",
       schoolId: updatedUser.schoolId,
       token: generateToken(updatedUser._id, updatedUser.schoolId),
+      ...(newRefreshToken && { refreshToken: newRefreshToken }),
     };
 
     // Add pack information for admin users
@@ -1179,17 +1189,24 @@ const changePassword = asyncHandler(async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedNewPassword = await bcrypt.hash(newPassword, salt);
 
-    // Update user password and clear first-login flags
+    // Update user password, clear first-login flags, and revoke old sessions
     user.password = hashedNewPassword;
     user.requirePasswordChange = false;
     user.isFirstLogin = false;
+    user.sessionsRevokedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
 
     await user.save();
+    await RefreshSession.deleteMany({ userId: user._id });
+
+    const newAccessToken = generateToken(user._id, user.schoolId);
+    const newRefreshToken = await generateRefreshToken(user._id);
 
     res.json({
       message: "Password changed successfully",
       requirePasswordChange: false,
       isFirstLogin: false,
+      token: newAccessToken,
+      refreshToken: newRefreshToken,
     });
   } catch (error) {
     console.error(

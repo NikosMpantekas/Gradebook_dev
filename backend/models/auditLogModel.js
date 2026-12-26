@@ -5,7 +5,7 @@ const auditLogSchema = mongoose.Schema(
     // Entity being audited
     entity: {
       type: String,
-      enum: ['Session', 'Attendance', 'Class', 'User'],
+      enum: ['Session', 'Attendance', 'Class', 'User', 'Grade'],
       required: true,
       index: true,
     },

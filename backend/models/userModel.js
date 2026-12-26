@@ -356,7 +356,7 @@ userSchema.pre('save', async function (next) {
 // Apply audit logging plugin to track user changes
 userSchema.plugin(auditLogPlugin, {
   modelName: 'User',
-  trackFields: ['name', 'email', 'role', 'schoolId', 'mobilePhone', 'personalEmail', 'isActive']
+  trackFields: ['name', 'email', 'role', 'schoolId', 'mobilePhone', 'personalEmail', 'active']
 });
 
 module.exports = mongoose.model('User', userSchema);

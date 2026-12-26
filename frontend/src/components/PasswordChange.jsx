@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { toast } from 'sonner';
 import { Lock } from 'lucide-react';
 import { logout } from '../features/auth/authSlice';
+import { updateAccountTokens } from '../services/accountStore';
 import { API_URL } from '../config/appConfig';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -101,12 +102,26 @@ const PasswordChange = () => {
       if (response.ok) {
         toast.success('Password changed successfully! Redirecting to your dashboard...');
 
-        // Update stored user data to clear the first-login flags without a full logout
-        const updatedUser = { ...user, requirePasswordChange: false, isFirstLogin: false };
+        // Update stored user data to clear first-login flags and store rotated tokens
+        const updatedUser = {
+          ...user,
+          requirePasswordChange: false,
+          isFirstLogin: false,
+          ...(data.token && { token: data.token }),
+          ...(data.refreshToken && { refreshToken: data.refreshToken }),
+        };
         if (localStorage.getItem('user')) {
           localStorage.setItem('user', JSON.stringify(updatedUser));
         } else if (sessionStorage.getItem('user')) {
           sessionStorage.setItem('user', JSON.stringify(updatedUser));
+        }
+        if (data.token || data.refreshToken) {
+          updateAccountTokens(
+            updatedUser._id || updatedUser.id,
+            updatedUser.schoolId?._id || updatedUser.schoolId,
+            updatedUser.token,
+            updatedUser.refreshToken
+          );
         }
 
         // Determine dashboard path by role

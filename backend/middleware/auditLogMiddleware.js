@@ -5,38 +5,39 @@ const AuditLog = require('../models/auditLogModel');
  * Tracks create, update, and delete operations with field-level changes
  */
 function auditLogPlugin(schema, options = {}) {
-  const entityType = options.entityType || 'Unknown';
-  const fieldsToTrack = options.fieldsToTrack || [];
-  const excludeFields = options.excludeFields || ['updatedAt', '__v', 'version'];
+  const entityType = options.entityType || options.modelName || 'Unknown';
+  const fieldsToTrack = options.fieldsToTrack || options.trackFields || [];
+  const excludeFields = [...new Set([...(options.excludeFields || ['updatedAt', '__v', 'version']), 'password'])];
 
-  // Store original document for comparison
-  let originalDoc = null;
-
-  // Pre-save hook to capture original state
-  schema.pre(['save', 'findOneAndUpdate'], async function () {
+  // Pre-save hook to capture original state on the document instance
+  schema.pre('save', async function () {
     try {
-      if (this.isNew) {
-        originalDoc = null;
+      if (this.isNew || !this.auditContext?.actorUserId) {
+        this.$locals.auditOriginalDoc = null;
       } else {
-        // For save operations, this is the document
-        if (this.constructor.name === 'model') {
-          originalDoc = await this.constructor.findById(this._id).lean();
-        } else {
-          // For findOneAndUpdate, we need to find the original
-          const Model = this.model || this.constructor;
-          originalDoc = await Model.findOne(this.getFilter()).lean();
-        }
+        this.$locals.auditOriginalDoc = await this.constructor.findById(this._id).lean();
       }
     } catch (error) {
       console.error('[AUDIT_PLUGIN] Error capturing original document:', error);
-      originalDoc = null;
+      this.$locals.auditOriginalDoc = null;
+    }
+  });
+
+  // Pre-findOneAndUpdate hook to capture original state on the query instance
+  schema.pre('findOneAndUpdate', async function () {
+    try {
+      this._auditOriginalDoc = await this.model.findOne(this.getFilter()).lean();
+    } catch (error) {
+      console.error('[AUDIT_PLUGIN] Error capturing original document:', error);
+      this._auditOriginalDoc = null;
     }
   });
 
   // Post-save hook to log the audit trail
   schema.post('save', async function (doc) {
     try {
-      await logAuditAction(doc, originalDoc, 'save', entityType, fieldsToTrack, excludeFields);
+      if (!doc.auditContext?.actorUserId) return;
+      await logAuditAction(doc, doc.$locals?.auditOriginalDoc ?? null, 'save', entityType, fieldsToTrack, excludeFields);
     } catch (error) {
       console.error('[AUDIT_PLUGIN] Error logging save audit:', error);
     }
@@ -45,8 +46,8 @@ function auditLogPlugin(schema, options = {}) {
   // Post-findOneAndUpdate hook
   schema.post('findOneAndUpdate', async function (doc) {
     try {
-      if (doc) {
-        await logAuditAction(doc, originalDoc, 'update', entityType, fieldsToTrack, excludeFields);
+      if (doc && doc.auditContext?.actorUserId) {
+        await logAuditAction(doc, this._auditOriginalDoc ?? null, 'update', entityType, fieldsToTrack, excludeFields);
       }
     } catch (error) {
       console.error('[AUDIT_PLUGIN] Error logging update audit:', error);
@@ -56,6 +57,7 @@ function auditLogPlugin(schema, options = {}) {
   // Post-remove hook
   schema.post('remove', async function (doc) {
     try {
+      if (!doc.auditContext?.actorUserId) return;
       await logAuditAction(doc, doc, 'delete', entityType, fieldsToTrack, excludeFields);
     } catch (error) {
       console.error('[AUDIT_PLUGIN] Error logging delete audit:', error);
@@ -67,7 +69,7 @@ function auditLogPlugin(schema, options = {}) {
     try {
       await logAuditAction(
         this,
-        originalDoc,
+        this.$locals?.auditOriginalDoc ?? null,
         operation,
         entityType,
         fieldsToTrack,
@@ -158,8 +160,8 @@ function calculateFieldChanges(beforeDoc, afterDoc, fieldsToTrack, excludeFields
 
     // Compare fields
     fieldsToCheck.forEach(field => {
-      const beforeValue = beforeDoc ? beforeDoc[field] : null;
-      const afterValue = afterDoc[field] || null;
+      const beforeValue = beforeDoc ? (beforeDoc[field] ?? null) : null;
+      const afterValue = afterDoc[field] ?? null;
 
       // Convert to comparable format
       const beforeStr = normalizeValue(beforeValue);

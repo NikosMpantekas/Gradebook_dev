@@ -33,14 +33,18 @@ function computeInitials(name) {
     .join('');
 }
 
+function normalizeSchoolId(schoolId) {
+  return (schoolId && typeof schoolId === 'object' ? schoolId._id : schoolId) ?? null;
+}
+
 /**
  * Build the compound key used to uniquely identify an account.
  * @param {string} id
- * @param {string|null} schoolId
+ * @param {string|Object|null} schoolId
  * @returns {string}
  */
 function makeKey(id, schoolId) {
-  return `${id}_${schoolId ?? 'none'}`;
+  return `${id}_${normalizeSchoolId(schoolId) ?? 'none'}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -84,7 +88,7 @@ export function getActiveAccountKey() {
  */
 export function saveAccount(userData) {
   const id = userData._id || userData.id;
-  const schoolId = userData.schoolId ?? null;
+  const schoolId = normalizeSchoolId(userData.schoolId);
   const key = makeKey(id, schoolId);
 
   const account = {
@@ -195,8 +199,8 @@ export function updateAccountTokens(id, schoolId, token, refreshToken) {
   const account = accounts.find((a) => makeKey(a.id, a.schoolId) === key);
   if (!account) return;
 
-  account.token = token;
-  account.refreshToken = refreshToken;
+  if (token !== undefined) account.token = token;
+  if (refreshToken !== undefined) account.refreshToken = refreshToken;
   account.lastActiveAt = Date.now();
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));

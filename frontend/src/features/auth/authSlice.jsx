@@ -443,7 +443,10 @@ export const authSlice = createSlice({
       .addCase(getUserData.fulfilled, (state, action) => {
         state.isLoading = false;
         state.isSuccess = true;
-        state.user = action.payload;
+        state.user = {
+          ...state.user,
+          ...action.payload
+        };
 
         // Ensure we respect saveCredentials
         if (state.user) {

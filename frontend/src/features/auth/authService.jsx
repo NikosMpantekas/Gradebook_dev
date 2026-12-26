@@ -273,6 +273,15 @@ const switchAccount = async (id, schoolId) => {
   saveAccount(dataToStore);
   return dataToStore;
 };
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 // Get user data for current user (to refresh user details)
 const getUserData = async (token) => {
   if (!token) {
@@ -290,12 +299,13 @@ const getUserData = async (token) => {
   const meUrl = `${API_USERS}/me`;
   const response = await axios.get(meUrl, config);
   if (response.data) {
-    // Update the stored user data but preserve the token
+    const existing = readStoredUser() || {};
+    // Merge with existing stored user so refreshToken and saveCredentials survive profile fetches
     const updatedUser = {
+      ...existing,
       ...response.data,
-      token: token // Keep the original token
+      token: token
     };
-    // Update in both storage locations to ensure it's available
     if (localStorage.getItem('user')) {
       localStorage.setItem('user', JSON.stringify(updatedUser));
     }
@@ -316,25 +326,36 @@ const updateProfile = async (userData, token) => {
   const profileUrl = `${API_USERS}/profile`;
   const response = await axios.put(profileUrl, userData, config);
   if (response.data) {
-    // Make sure we update both storage locations to ensure avatar persists
-    // Check if data is in localStorage
+    const existing = readStoredUser() || {};
+    const updatedUser = {
+      ...existing,
+      ...response.data,
+      token: response.data.token || existing.token || token,
+    };
     const localData = localStorage.getItem('user');
     if (localData) {
-      localStorage.setItem('user', JSON.stringify(response.data));
+      localStorage.setItem('user', JSON.stringify(updatedUser));
     }
-    // Check if data is in sessionStorage
     const sessionData = sessionStorage.getItem('user');
     if (sessionData) {
-      sessionStorage.setItem('user', JSON.stringify(response.data));
+      sessionStorage.setItem('user', JSON.stringify(updatedUser));
     }
-    // If no existing storage, use preference from userData
     if (!localData && !sessionData) {
-      if (userData.saveCredentials) {
-        localStorage.setItem('user', JSON.stringify(response.data));
+      if (updatedUser.saveCredentials ?? userData.saveCredentials) {
+        localStorage.setItem('user', JSON.stringify(updatedUser));
       } else {
-        sessionStorage.setItem('user', JSON.stringify(response.data));
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
       }
     }
+    if (response.data.token || response.data.refreshToken) {
+      updateAccountTokens(
+        updatedUser._id || updatedUser.id,
+        updatedUser.schoolId?._id || updatedUser.schoolId,
+        updatedUser.token,
+        updatedUser.refreshToken
+      );
+    }
+    return updatedUser;
   }
   return response.data;
 };
