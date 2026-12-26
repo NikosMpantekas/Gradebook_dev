@@ -1,5 +1,7 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
+const asyncHandler = require('../utils/asyncHandler');
 const Notification = require('../models/notificationModel');
 const {
   createNotification,
@@ -35,43 +37,42 @@ router.put('/:id/seen', protect, markNotificationSeen);
 router.post('/', protect, canSendNotifications, createNotification);
 
 // Update notification route - teachers and admins only
-router.put('/:id', protect, canSendNotifications, async (req, res) => {
-  try {
-    const notificationId = req.params.id;
-    const { title, message, isImportant } = req.body;
-    
-    // Find the notification
-    const notification = await Notification.findById(notificationId);
-    
-    if (!notification) {
-      res.status(404);
-      throw new Error('Notification not found');
-    }
+router.put('/:id', protect, canSendNotifications, asyncHandler(async (req, res) => {
+  const notificationId = req.params.id;
+  const { title, message, isImportant } = req.body;
 
-    // Role-based security check
-    const isOwner = notification.sender.toString() === req.user._id.toString();
-    const isAdmin = req.user.role === 'admin' && notification.schoolId?.toString() === req.user.schoolId?.toString();
-    const isSuperAdmin = req.user.role === 'superadmin';
-
-    if (!isOwner && !isAdmin && !isSuperAdmin) {
-      res.status(403);
-      throw new Error('Not authorized to update this notification');
-    }
-    
-    // Update the notification
-    notification.title = title || notification.title;
-    notification.message = message || notification.message;
-    notification.isImportant = isImportant !== undefined ? isImportant : notification.isImportant;
-    
-    const updatedNotification = await notification.save();
-    
-    res.status(200).json(updatedNotification);
-  } catch (error) {
-    console.error('Error updating notification:', error);
-    res.status(res.statusCode || 500);
-    throw new Error(error.message || 'Error updating notification');
+  if (!mongoose.Types.ObjectId.isValid(notificationId)) {
+    res.status(404);
+    throw new Error('Notification not found');
   }
-});
+
+  // Find the notification
+  const notification = await Notification.findById(notificationId);
+
+  if (!notification) {
+    res.status(404);
+    throw new Error('Notification not found');
+  }
+
+  // Role-based security check
+  const isOwner = notification.sender.toString() === req.user._id.toString();
+  const isAdmin = req.user.role === 'admin' && notification.schoolId?.toString() === req.user.schoolId?.toString();
+  const isSuperAdmin = req.user.role === 'superadmin';
+
+  if (!isOwner && !isAdmin && !isSuperAdmin) {
+    res.status(403);
+    throw new Error('Not authorized to update this notification');
+  }
+
+  // Update the notification
+  notification.title = title || notification.title;
+  notification.message = message || notification.message;
+  notification.isImportant = isImportant !== undefined ? isImportant : notification.isImportant;
+
+  const updatedNotification = await notification.save();
+
+  res.status(200).json(updatedNotification);
+}));
 
 // Delete notification route - teachers and admins only
 router.delete('/:id', protect, canSendNotifications, deleteNotification);

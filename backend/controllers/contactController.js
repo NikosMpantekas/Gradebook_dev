@@ -2,6 +2,15 @@ const asyncHandler = require('../utils/asyncHandler');
 const Contact = require('../models/contactModel');
 const nodemailer = require('nodemailer');
 
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[ch]);
+
 // Email service function for sending contact message replies
 const sendContactReplyEmail = async ({ name, email, subject, replyBody, originalMessage }) => {
   // Create transporter for Brevo SMTP
@@ -15,6 +24,11 @@ const sendContactReplyEmail = async ({ name, email, subject, replyBody, original
     }
   });
 
+  const safeName = escapeHtml(name);
+  const safeSubject = escapeHtml(subject);
+  const safeOriginalMessage = escapeHtml(originalMessage);
+  const safeReplyBody = escapeHtml(replyBody);
+
   const emailTemplate = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
       <div style="background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
@@ -25,7 +39,7 @@ const sendContactReplyEmail = async ({ name, email, subject, replyBody, original
         
         <h2 style="color: #333; margin-bottom: 20px;">Response to Your Inquiry</h2>
         
-        <p style="color: #555; line-height: 1.6;">Hello <strong>${name}</strong>,</p>
+        <p style="color: #555; line-height: 1.6;">Hello <strong>${safeName}</strong>,</p>
         
         <p style="color: #555; line-height: 1.6;">
           Thank you for contacting the GradeBook Team. We have received your message and are responding to your inquiry. Please <strong>do not reply</strong> to this email.
@@ -33,13 +47,13 @@ const sendContactReplyEmail = async ({ name, email, subject, replyBody, original
         
         <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #1976d2;">
           <h3 style="color: #1976d2; margin-top: 0;">📧 Your Original Message</h3>
-          <p style="margin: 10px 0;"><strong>Subject:</strong> ${subject}</p>
-          <div style="color: #555; line-height: 1.6; white-space: pre-wrap; margin-top: 15px;">${originalMessage}</div>
+          <p style="margin: 10px 0;"><strong>Subject:</strong> ${safeSubject}</p>
+          <div style="color: #555; line-height: 1.6; white-space: pre-wrap; margin-top: 15px;">${safeOriginalMessage}</div>
         </div>
         
         <div style="background-color: #e8f5e8; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #4caf50;">
           <h3 style="color: #2e7d32; margin-top: 0;">💬 Our Response</h3>
-          <div style="color: #2e7d32; line-height: 1.6; white-space: pre-wrap;">${replyBody}</div>
+          <div style="color: #2e7d32; line-height: 1.6; white-space: pre-wrap;">${safeReplyBody}</div>
         </div>
         
         <div style="text-align: center; margin: 30px 0;">
@@ -462,27 +476,30 @@ const validateAndSanitizeInput = (data) => {
 // Rate limiting for public contact messages
 const rateLimitMap = new Map();
 
-const checkRateLimit = (ip, email) => {
-  const key = `${ip}:${email}`;
+const checkRateLimit = (ip) => {
+  const key = ip || 'unknown';
   const now = Date.now();
   const windowMs = 60000; // 1 minute
   const maxAttempts = 3;
 
-  if (!rateLimitMap.has(key)) {
-    rateLimitMap.set(key, []);
+  if (rateLimitMap.size > 1000) {
+    for (const [entryKey, timestamps] of rateLimitMap.entries()) {
+      if (!timestamps.some((ts) => now - ts < windowMs)) {
+        rateLimitMap.delete(entryKey);
+      }
+    }
   }
 
-  const attempts = rateLimitMap.get(key);
-
-  // Remove old attempts
-  const validAttempts = attempts.filter(timestamp => now - timestamp < windowMs);
-  rateLimitMap.set(key, validAttempts);
+  const attempts = rateLimitMap.get(key) || [];
+  const validAttempts = attempts.filter((timestamp) => now - timestamp < windowMs);
 
   if (validAttempts.length >= maxAttempts) {
+    rateLimitMap.set(key, validAttempts);
     return false;
   }
 
   validAttempts.push(now);
+  rateLimitMap.set(key, validAttempts);
   return true;
 };
 
@@ -493,9 +510,8 @@ const sendPublicContactMessage = asyncHandler(async (req, res) => {
   try {
     // Rate limiting check
     const clientIP = req.ip || req.connection.remoteAddress || req.headers['x-forwarded-for'];
-    const email = req.body.email;
 
-    if (!checkRateLimit(clientIP, email)) {
+    if (!checkRateLimit(clientIP)) {
       res.status(429);
       throw new Error('Too many attempts. Please wait before trying again.');
     }
@@ -552,8 +568,8 @@ const sendPublicContactMessage = asyncHandler(async (req, res) => {
     });
   } catch (error) {
     console.error('Error saving public contact message:', error);
-    res.status(500);
-    throw new Error('Failed to save message: ' + error.message);
+    res.status(res.statusCode >= 400 ? res.statusCode : 500);
+    throw new Error(error.message || 'Failed to save message');
   }
 });
 

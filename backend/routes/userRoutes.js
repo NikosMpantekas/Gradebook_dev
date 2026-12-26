@@ -47,6 +47,12 @@ router.post('/change-password', protect, changePassword);
 router.put('/push-notification-preference', protect, async (req, res) => {
   try {
     const { enabled } = req.body;
+    if (typeof enabled !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        message: 'enabled must be a boolean'
+      });
+    }
     const User = require('../models/userModel');
     
     console.log(`[PUSH_PREF] User ${req.user._id} updating push notification preference to:`, enabled);

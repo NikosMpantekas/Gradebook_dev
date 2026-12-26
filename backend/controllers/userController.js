@@ -11,6 +11,15 @@ const logger = require("../utils/logger");
 const Contact = require("../models/contactModel");
 // Single database architecture - no need for multiDbConnect
 
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[ch]);
+
 // Email service function for sending credentials via Brevo SMTP
 const sendCredentialsEmail = async ({
   name,
@@ -31,6 +40,12 @@ const sendCredentialsEmail = async ({
     },
   });
 
+  const safeName = escapeHtml(name);
+  const safeRole = escapeHtml(role);
+  const safeStudentName = escapeHtml(studentName);
+  const safeLoginEmail = escapeHtml(loginEmail);
+  const safePassword = escapeHtml(password);
+
   const emailTemplate = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
       <div style="background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
@@ -41,17 +56,17 @@ const sendCredentialsEmail = async ({
 
         <h2 style="color: #333; margin-bottom: 20px;">Welcome to GradeBook!</h2>
 
-        <p style="color: #555; line-height: 1.6;">Hello <strong>${name}</strong>,</p>
+        <p style="color: #555; line-height: 1.6;">Hello <strong>${safeName}</strong>,</p>
 
         <p style="color: #555; line-height: 1.6;">
-          Your account has been created in the GradeBook system with the role of <strong>${role}</strong>.
-          ${role === "parent" ? `This account is linked to your child <strong>${studentName}</strong>, allowing you to monitor their academic progress, grades, and school communications.` : "You can now access the system using the credentials below."}
+          Your account has been created in the GradeBook system with the role of <strong>${safeRole}</strong>.
+          ${role === "parent" ? `This account is linked to your child <strong>${safeStudentName}</strong>, allowing you to monitor their academic progress, grades, and school communications.` : "You can now access the system using the credentials below."}
         </p>
 
         <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #1976d2;">
           <h3 style="color: #1976d2; margin-top: 0;">🔐 Login Credentials</h3>
-          <p style="margin: 10px 0;"><strong>Email:</strong> ${loginEmail}</p>
-          <p style="margin: 10px 0;"><strong>Password:</strong> <code style="background: #e3f2fd; padding: 4px 8px; border-radius: 4px; font-family: monospace;">${password}</code></p>
+          <p style="margin: 10px 0;"><strong>Email:</strong> ${safeLoginEmail}</p>
+          <p style="margin: 10px 0;"><strong>Password:</strong> <code style="background: #e3f2fd; padding: 4px 8px; border-radius: 4px; font-family: monospace;">${safePassword}</code></p>
         </div>
 
         <div style="background-color: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #ffc107;">
@@ -185,6 +200,16 @@ const forgotPasswordRequest = asyncHandler(async (req, res) => {
 const loginUser = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   const clientIp = req.ip;
+
+  if (
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !email.trim() ||
+    !password
+  ) {
+    res.status(400);
+    throw new Error("Please provide a valid email and password");
+  }
 
   logger.info("AUTH", `Login attempt for email: ${email}`, {
     ip: clientIp,
@@ -886,23 +911,31 @@ const updateUser = asyncHandler(async (req, res) => {
       throw new Error("User not found");
     }
 
-    // Prevent updating of superadmin users by non-superadmins
-    if (user.role === "superadmin" && req.user.role !== "superadmin") {
+    // Prevent non-superadmins from updating superadmin users or other admin accounts
+    const isTargetOtherAdmin =
+      user.role === "admin" && user._id.toString() !== req.user._id.toString();
+    if (
+      req.user.role !== "superadmin" &&
+      (user.role === "superadmin" || isTargetOtherAdmin)
+    ) {
       console.error(
-        `Non-superadmin ${req.user.name} attempted to update superadmin user`,
+        `Non-superadmin ${req.user.name} attempted to update privileged user`,
       );
       res.status(403);
-      throw new Error("Cannot update superadmin users");
+      throw new Error("Not authorized to update this user");
     }
 
     // Update user fields if provided in the request
     if (req.body.name) user.name = req.body.name;
     if (req.body.email) user.email = req.body.email;
-    if (req.body.role) {
-      // Prevent non-superadmins from assigning or changing to/from the superadmin role
-      if (req.body.role === "superadmin" && req.user.role !== "superadmin") {
+    if (req.body.role && req.body.role !== user.role) {
+      const allowedRoles = ["teacher", "student", "secretary", "parent"];
+      if (
+        req.user.role !== "superadmin" &&
+        (user.role === "admin" || !allowedRoles.includes(req.body.role))
+      ) {
         res.status(403);
-        throw new Error("Not authorized to assign the superadmin role");
+        throw new Error("Not authorized to assign this user role");
       }
       user.role = req.body.role;
     }
@@ -1002,8 +1035,8 @@ const updateUser = asyncHandler(async (req, res) => {
     });
   } catch (error) {
     console.error("Error updating user:", error);
-    res.status(500);
-    throw new Error("Failed to update user: " + error.message);
+    res.status(res.statusCode >= 400 ? res.statusCode : 500);
+    throw new Error(error.message || "Failed to update user");
   }
 });
 
@@ -1065,13 +1098,16 @@ const deleteUser = asyncHandler(async (req, res) => {
       throw new Error("User not found");
     }
 
-    // Prevent deletion of superadmin users by non-superadmins
-    if (userToDelete.role === "superadmin" && req.user.role !== "superadmin") {
+    // Prevent deletion of superadmin or admin users by non-superadmins
+    if (
+      ["superadmin", "admin"].includes(userToDelete.role) &&
+      req.user.role !== "superadmin"
+    ) {
       console.error(
-        `Non-superadmin ${req.user.name} attempted to delete superadmin user`,
+        `Non-superadmin ${req.user.name} attempted to delete privileged user`,
       );
       res.status(403);
-      throw new Error("Cannot delete superadmin users");
+      throw new Error("Cannot delete admin or superadmin users");
     }
 
     // Wrap cascading deletions in a transaction
@@ -1111,7 +1147,7 @@ const deleteUser = asyncHandler(async (req, res) => {
     });
   } catch (error) {
     console.error(`Error in deleteUser:`, error.message);
-    res.status(error.statusCode || 500);
+    res.status(res.statusCode >= 400 ? res.statusCode : error.statusCode || 500);
     throw new Error(error.message || "Failed to delete user");
   }
 });
@@ -1494,11 +1530,12 @@ const getStudentsDataForParent = asyncHandler(async (req, res) => {
           .sort({ createdAt: -1 })
           .limit(5); // Limit per student to avoid too much data
 
-        // Get recent notifications for this student
+        // Get recent notifications for this student within the parent's school
         const recentNotifications = await Notification.find({
-          $or: [{ recipientIds: student._id }, { recipientRole: "student" }],
+          schoolId: req.user.schoolId,
+          "recipients.user": student._id,
         })
-          .populate("senderId", "name")
+          .populate("sender", "name")
           .sort({ createdAt: -1 })
           .limit(5); // Limit per student
 
@@ -1524,7 +1561,7 @@ const getStudentsDataForParent = asyncHandler(async (req, res) => {
             _id: notification._id,
             title: notification.title,
             message: notification.message,
-            sender: notification.senderId?.name || "System",
+            sender: notification.sender?.name || notification.senderName || "System",
             priority: notification.priority,
             createdAt: notification.createdAt,
           })),
@@ -1546,12 +1583,10 @@ const getStudentsDataForParent = asyncHandler(async (req, res) => {
       .limit(10);
 
     const allRecentNotifications = await Notification.find({
-      $or: [
-        { recipientIds: { $in: allStudentIds } },
-        { recipientRole: "student" },
-      ],
+      schoolId: req.user.schoolId,
+      "recipients.user": { $in: allStudentIds },
     })
-      .populate("senderId", "name")
+      .populate("sender", "name")
       .sort({ createdAt: -1 })
       .limit(10);
 
@@ -1572,7 +1607,7 @@ const getStudentsDataForParent = asyncHandler(async (req, res) => {
           _id: notification._id,
           title: notification.title,
           message: notification.message,
-          sender: notification.senderId?.name || "System",
+          sender: notification.sender?.name || notification.senderName || "System",
           priority: notification.priority,
           createdAt: notification.createdAt,
         }),
@@ -1580,7 +1615,7 @@ const getStudentsDataForParent = asyncHandler(async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting students data for parent:", error.message);
-    res.status(error.statusCode || 500);
+    res.status(res.statusCode >= 400 ? res.statusCode : error.statusCode || 500);
     throw new Error(error.message || "Failed to get students data");
   }
 });
@@ -1606,6 +1641,7 @@ const getStudentsByParent = asyncHandler(async (req, res) => {
     const students = await User.find({
       _id: { $in: parent.linkedStudentIds },
       role: "student",
+      schoolId: req.user.schoolId,
     }).select("-password");
 
     res.json({

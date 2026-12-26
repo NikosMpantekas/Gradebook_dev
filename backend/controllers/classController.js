@@ -1,7 +1,27 @@
 const asyncHandler = require('../utils/asyncHandler');
 const Class = require('../models/classModel');
 const Subject = require('../models/subjectModel');
+const User = require('../models/userModel');
 const mongoose = require('mongoose');
+
+const extractObjectIds = (items) => {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  for (const item of items) {
+    const raw = typeof item === 'string' ? item : item?._id?.toString();
+    if (raw && mongoose.Types.ObjectId.isValid(raw)) {
+      seen.add(raw);
+    }
+  }
+  return [...seen];
+};
+
+const filterSchoolUsers = async (items, role, schoolId) => {
+  const ids = extractObjectIds(items);
+  if (ids.length === 0) return [];
+  const users = await User.find({ _id: { $in: ids }, role, schoolId }).select('_id').lean();
+  return users.map((u) => u._id);
+};
 
 // @desc    Create a new class
 // @route   POST /api/classes
@@ -67,37 +87,9 @@ const createClass = asyncHandler(async (req, res) => {
     throw new Error('A class with this name already exists');
   }
 
-  // Process students and teachers arrays to ensure they are valid MongoDB IDs
-  let processedStudents = [];
-  let processedTeachers = [];
-  
-  // Process students array - ensure IDs are valid and handle object format from frontend
-  if (students && Array.isArray(students)) {
-    processedStudents = students.map(student => {
-      if (typeof student === 'string') {
-        return student;  // Already an ID string
-      } else if (student && student._id) {
-        return student._id;  // Extract ID from object
-      }
-      return null;
-    }).filter(Boolean);  // Remove any null values
-    
-    console.log('Processed students:', processedStudents);
-  }
-  
-  // Process teachers array - ensure IDs are valid and handle object format from frontend
-  if (teachers && Array.isArray(teachers)) {
-    processedTeachers = teachers.map(teacher => {
-      if (typeof teacher === 'string') {
-        return teacher;  // Already an ID string
-      } else if (teacher && teacher._id) {
-        return teacher._id;  // Extract ID from object
-      }
-      return null;
-    }).filter(Boolean);  // Remove any null values
-    
-    console.log('Processed teachers:', processedTeachers);
-  }
+  // Resolve only valid students and teachers belonging to this school
+  const processedStudents = await filterSchoolUsers(students, 'student', req.user.schoolId);
+  const processedTeachers = await filterSchoolUsers(teachers, 'teacher', req.user.schoolId);
 
   // Handle Subject document - find existing or create new one
   console.log('Checking if Subject exists for:', classSubject);
@@ -211,24 +203,29 @@ const getClasses = asyncHandler(async (req, res) => {
   }
 
   // Strict schoolId filter — always scoped to the requesting user's school
-  let query = { schoolId: userSchoolId };
-
-  if (req.user.role === 'teacher') {
-    // Teachers only see classes they are assigned to within their school
-    query.teachers = req.user._id;
-  }
+  const query = { schoolId: userSchoolId };
 
   // Optional filters from query params
   const { subject, direction, schoolBranch, teacher, student } = req.query;
+  const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  if (subject) query.subject = { $regex: ((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))(subject), $options: 'i' };
-  if (direction) query.direction = { $regex: ((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))(direction), $options: 'i' };
-  if (schoolBranch) query.schoolBranch = { $regex: ((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))(schoolBranch), $options: 'i' };
-  if (teacher && mongoose.Types.ObjectId.isValid(teacher)) {
+  if (typeof subject === 'string' && subject) query.subject = { $regex: escapeRegex(subject), $options: 'i' };
+  if (typeof direction === 'string' && direction) query.direction = { $regex: escapeRegex(direction), $options: 'i' };
+  if (typeof schoolBranch === 'string' && schoolBranch) query.schoolBranch = { $regex: escapeRegex(schoolBranch), $options: 'i' };
+  if (typeof teacher === 'string' && mongoose.Types.ObjectId.isValid(teacher)) {
     query.teachers = new mongoose.Types.ObjectId(teacher);
   }
-  if (student && mongoose.Types.ObjectId.isValid(student)) {
+  if (typeof student === 'string' && mongoose.Types.ObjectId.isValid(student)) {
     query.students = new mongoose.Types.ObjectId(student);
+  }
+
+  // Enforce role scope last so query params cannot override access bounds
+  if (req.user.role === 'teacher') {
+    query.teachers = req.user._id;
+  } else if (req.user.role === 'student') {
+    query.students = req.user._id;
+  } else if (req.user.role === 'parent') {
+    query.students = { $in: req.user.linkedStudentIds || [] };
   }
 
   console.log('[getClasses] query filter:', JSON.stringify(query));
@@ -288,13 +285,40 @@ const updateClass = asyncHandler(async (req, res) => {
     throw new Error('Class not found');
   }
 
-  // Update with new data
+  const updates = {};
+  const allowedFields = [
+    'name',
+    'subject',
+    'direction',
+    'schoolBranch',
+    'description',
+    'schedule',
+    'schedulingConfig',
+    'active',
+  ];
+
+  for (const field of allowedFields) {
+    if (req.body[field] !== undefined) {
+      updates[field] = req.body[field];
+    }
+  }
+  if (updates.subject === undefined && req.body.subjectName !== undefined) {
+    updates.subject = req.body.subjectName;
+  }
+  if (updates.direction === undefined && req.body.directionName !== undefined) {
+    updates.direction = req.body.directionName;
+  }
+  if (req.body.students !== undefined) {
+    updates.students = await filterSchoolUsers(req.body.students, 'student', req.user.schoolId);
+  }
+  if (req.body.teachers !== undefined) {
+    updates.teachers = await filterSchoolUsers(req.body.teachers, 'teacher', req.user.schoolId);
+  }
+
+  // Update with whitelisted fields only
   const updatedClass = await Class.findByIdAndUpdate(
     req.params.id,
-    { 
-      ...req.body,
-      schoolId: req.user.schoolId // Ensure schoolId can't be changed
-    },
+    { $set: updates },
     { new: true, runValidators: true }
   )
     .populate('students', 'name email')
@@ -375,9 +399,11 @@ const addStudentsToClass = asyncHandler(async (req, res) => {
     throw new Error('Class not found');
   }
 
-  // Add students that aren't already in the class
-  for (const studentId of students) {
-    if (!classItem.students.includes(studentId)) {
+  const validStudents = await filterSchoolUsers(students, 'student', req.user.schoolId);
+
+  // Add same-school students that aren't already in the class
+  for (const studentId of validStudents) {
+    if (!classItem.students.some((id) => id.equals(studentId))) {
       classItem.students.push(studentId);
     }
   }
@@ -449,9 +475,11 @@ const addTeachersToClass = asyncHandler(async (req, res) => {
     throw new Error('Class not found');
   }
 
-  // Add teachers that aren't already in the class
-  for (const teacherId of teachers) {
-    if (!classItem.teachers.includes(teacherId)) {
+  const validTeachers = await filterSchoolUsers(teachers, 'teacher', req.user.schoolId);
+
+  // Add same-school teachers that aren't already in the class
+  for (const teacherId of validTeachers) {
+    if (!classItem.teachers.some((id) => id.equals(teacherId))) {
       classItem.teachers.push(teacherId);
     }
   }
@@ -563,6 +591,11 @@ const getMyClasses = asyncHandler(async (req, res) => {
 // @route   GET /api/classes/:id/students
 // @access  Private (Admin and Teachers)
 const getStudentsInClass = asyncHandler(async (req, res) => {
+  if (!['admin', 'superadmin', 'secretary', 'teacher'].includes(req.user.role)) {
+    res.status(403);
+    throw new Error('Not authorized to view class students');
+  }
+
   const classItem = await Class.findOne({
     _id: req.params.id,
     schoolId: req.user.schoolId
@@ -571,6 +604,11 @@ const getStudentsInClass = asyncHandler(async (req, res) => {
   if (!classItem) {
     res.status(404);
     throw new Error('Class not found');
+  }
+
+  if (req.user.role === 'teacher' && !classItem.teachers.some((t) => t.equals(req.user._id))) {
+    res.status(403);
+    throw new Error('Not authorized to view students in this class');
   }
 
   res.status(200).json(classItem.students);
