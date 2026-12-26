@@ -78,9 +78,6 @@ const systemMaintenanceSchema = mongoose.Schema(
   }
 );
 
-// Ensure only one maintenance document exists (singleton pattern)
-systemMaintenanceSchema.index({}, { unique: true });
-
 // Static method to get current maintenance status
 systemMaintenanceSchema.statics.getCurrentStatus = async function (projection) {
   try {

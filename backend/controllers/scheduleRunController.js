@@ -105,7 +105,7 @@ const applyCandidate = asyncHandler(async (req, res) => {
     const cls = await Class.findOneAndUpdate(
       { _id: asgn.classId, schoolId: req.user.schoolId },
       { $set: { schedule: newSchedule } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (cls) updatedClasses.push({ classId: cls._id, name: cls.name, schedule: newSchedule });
   }
@@ -129,7 +129,7 @@ const updateUserAvailability = asyncHandler(async (req, res) => {
   const user = await User.findOneAndUpdate(
     { _id: userId, schoolId: req.user.schoolId },
     { $set: { schedulingAvailability } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('name role schedulingAvailability');
 
   if (!user) { res.status(404); throw new Error('User not found in your school'); }
@@ -148,7 +148,7 @@ const updateClassConfig = asyncHandler(async (req, res) => {
   const cls = await Class.findOneAndUpdate(
     { _id: classId, schoolId: req.user.schoolId },
     { $set: { schedulingConfig } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('name subject schedulingConfig');
 
   if (!cls) { res.status(404); throw new Error('Class not found in your school'); }

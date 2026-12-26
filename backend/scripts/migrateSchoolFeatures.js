@@ -11,10 +11,7 @@ const School = require('../models/schoolModel');
 const logger = require('../utils/logger');
 
 // Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
+mongoose.connect(process.env.MONGO_URI)
 .then(() => console.log('MongoDB Connected - Running migration'))
 .catch(err => {
   console.error('MongoDB connection error:', err);

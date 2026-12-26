@@ -152,7 +152,7 @@ notificationSchema.virtual('isExpired').get(function() {
 });
 
 // Pre-save middleware to ensure data integrity
-notificationSchema.pre('save', function(next) {
+notificationSchema.pre('save', function() {
   // Ensure senderName and senderRole are set if sender is populated
   if (this.isModified('sender') && this.populated('sender')) {
     this.senderName = this.sender.name;
@@ -165,8 +165,6 @@ notificationSchema.pre('save', function(next) {
     this.deliveryStats.read = this.recipients.filter(r => r.isRead).length;
     this.deliveryStats.seen = this.recipients.filter(r => r.isSeen).length;
   }
-  
-  next();
 });
 
 // Method to mark notification as read by a user

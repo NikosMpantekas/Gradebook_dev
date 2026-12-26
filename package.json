@@ -4,7 +4,7 @@
   "homepage": "https://gradebookbeta.netlify.app",
   "description": "A Progressive Web App for managing student grades and notifications",
   "engines": {
-    "node": ">=20.6.0"
+    "node": ">=20.19.0"
   },
   "main": "server.js",
   "scripts": {
@@ -35,7 +35,7 @@
     "express-validator": "^7.0.1",
     "helmet": "8.1.0",
     "jsonwebtoken": "9.0.2",
-    "mongoose": "^7.8.12",
+    "mongoose": "9.13.6",
     "morgan": "^1.11.0",
     "nodemailer": "11.4.0",
     "pino": "10.3.1",

@@ -24,8 +24,7 @@ const pushSubscriptionSchema = mongoose.Schema({
   endpoint: {
     type: String,
     required: true,
-    unique: true,
-    index: true
+    unique: true
   },
   keys: {
     p256dh: {
@@ -171,7 +170,6 @@ const pushSubscriptionSchema = mongoose.Schema({
  */
 pushSubscriptionSchema.index({ userId: 1, isActive: 1 });
 pushSubscriptionSchema.index({ schoolId: 1, isActive: 1 });
-pushSubscriptionSchema.index({ endpoint: 1 }, { unique: true });
 pushSubscriptionSchema.index({ createdAt: -1 });
 pushSubscriptionSchema.index({ 'platform.isIOS': 1 });
 pushSubscriptionSchema.index({ 'platform.isAndroid': 1 });
@@ -331,19 +329,17 @@ pushSubscriptionSchema.statics.getStats = async function (schoolId = null) {
 /**
  * Pre-save middleware
  */
-pushSubscriptionSchema.pre('save', function (next) {
+pushSubscriptionSchema.pre('save', function () {
   if (this.isModified() && !this.isNew) {
     this.lastUpdated = new Date();
   }
-  next();
 });
 
 /**
- * Pre-remove middleware to update statistics
+ * Pre-deleteOne middleware to log document removal
  */
-pushSubscriptionSchema.pre('remove', function (next) {
+pushSubscriptionSchema.pre('deleteOne', { document: true, query: false }, function () {
   console.log(`[PushSubscription] Removing subscription for user ${this.userId}, endpoint: ${this.endpoint.substring(0, 50)}...`);
-  next();
 });
 
 /**

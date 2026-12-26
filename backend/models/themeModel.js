@@ -69,7 +69,7 @@ themeSchema.index({ isActive: 1 });
 themeSchema.index({ createdBy: 1 });
 
 // Pre-save middleware to ensure only one default theme
-themeSchema.pre('save', async function(next) {
+themeSchema.pre('save', async function() {
   try {
     if (this.isDefault && this.isModified('isDefault')) {
       // Remove default flag from all other themes
@@ -82,10 +82,9 @@ themeSchema.pre('save', async function(next) {
         themeName: this.name
       });
     }
-    next();
   } catch (error) {
     logger.error('THEME', 'Error in pre-save middleware', { error: error.message });
-    next(error);
+    throw error;
   }
 });
 

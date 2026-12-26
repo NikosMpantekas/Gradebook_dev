@@ -17,8 +17,7 @@ const schoolPermissionsSchema = mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'School',
       required: true,
-      unique: true,
-      index: true
+      unique: true
     },
     
     // Core Features
@@ -174,13 +173,9 @@ const schoolPermissionsSchema = mongoose.Schema(
   }
 );
 
-// Index for efficient querying
-schoolPermissionsSchema.index({ schoolId: 1 });
-
 // Pre-save middleware to update lastUpdated
-schoolPermissionsSchema.pre('save', function(next) {
+schoolPermissionsSchema.pre('save', function() {
   this.lastUpdated = new Date();
-  next();
 });
 
 // Static method to get all available features

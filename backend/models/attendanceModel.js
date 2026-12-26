@@ -169,7 +169,7 @@ attendanceSchema.statics.upsertAttendance = async function(attendanceData) {
       result = await this.findOneAndUpdate(
         { sessionId, studentId },
         { $set: updateData },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).populate('sessionId studentId markedBy');
     } else {
       updateData.version = 1;
@@ -296,30 +296,24 @@ attendanceSchema.methods.applyLatePolicy = function(lateThresholdMinutes = 15) {
 };
 
 // Pre-save middleware to validate business rules
-attendanceSchema.pre('save', function(next) {
-  try {
-    // Ensure minutes present doesn't exceed session duration if we have session data
-    if (this.minutesPresent !== null && this.minutesPresent < 0) {
-      this.minutesPresent = 0;
-    }
-    
-    if (this.lateMinutes !== null && this.lateMinutes < 0) {
-      this.lateMinutes = 0;
-    }
+attendanceSchema.pre('save', function() {
+  // Ensure minutes present doesn't exceed session duration if we have session data
+  if (this.minutesPresent !== null && this.minutesPresent < 0) {
+    this.minutesPresent = 0;
+  }
+  
+  if (this.lateMinutes !== null && this.lateMinutes < 0) {
+    this.lateMinutes = 0;
+  }
 
-    // Clear inappropriate fields based on status
-    if (['absent', 'excused'].includes(this.status)) {
-      this.minutesPresent = null;
-      this.lateMinutes = null;
-    }
-    
-    if (this.status !== 'late') {
-      this.lateMinutes = null;
-    }
-
-    next();
-  } catch (error) {
-    next(error);
+  // Clear inappropriate fields based on status
+  if (['absent', 'excused'].includes(this.status)) {
+    this.minutesPresent = null;
+    this.lateMinutes = null;
+  }
+  
+  if (this.status !== 'late') {
+    this.lateMinutes = null;
   }
 });
 

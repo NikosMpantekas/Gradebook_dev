@@ -259,7 +259,7 @@ const updateTheme = async (req, res) => {
         isDefault,
         updatedAt: new Date()
       },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).populate('createdBy', 'name email role');
 
     const themeWithCSS = {

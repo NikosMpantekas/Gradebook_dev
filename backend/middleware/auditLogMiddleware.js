@@ -54,10 +54,10 @@ function auditLogPlugin(schema, options = {}) {
     }
   });
 
-  // Post-remove hook
-  schema.post('remove', async function (doc) {
+  // Post-deleteOne document hook
+  schema.post('deleteOne', { document: true, query: false }, async function (doc) {
     try {
-      if (!doc.auditContext?.actorUserId) return;
+      if (!doc?.auditContext?.actorUserId) return;
       await logAuditAction(doc, doc, 'delete', entityType, fieldsToTrack, excludeFields);
     } catch (error) {
       console.error('[AUDIT_PLUGIN] Error logging delete audit:', error);

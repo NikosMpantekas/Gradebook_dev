@@ -10,10 +10,9 @@ beforeAll(async () => {
     mongod = await MongoMemoryServer.create();
     const uri = mongod.getUri();
     
-    // Connect to the in-memory database
+    // Connect to the in-memory database (pass os adapter for Jest CJS vm compatibility with mongodb driver v7)
     await mongoose.connect(uri, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
+      runtimeAdapters: { os: require('os') },
     });
     
     console.log('Test database connected successfully');

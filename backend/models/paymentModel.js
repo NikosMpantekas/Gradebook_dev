@@ -103,11 +103,10 @@ paymentSchema.virtual('isOverdue').get(function() {
 });
 
 // Pre-save middleware to update status based on due date
-paymentSchema.pre('save', function(next) {
+paymentSchema.pre('save', function() {
   if (this.status === 'pending' && new Date() > this.dueDate) {
     this.status = 'overdue';
   }
-  next();
 });
 
 // Static method to generate payment period string

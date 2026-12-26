@@ -319,7 +319,7 @@ const updateClass = asyncHandler(async (req, res) => {
   const updatedClass = await Class.findByIdAndUpdate(
     req.params.id,
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   )
     .populate('students', 'name email')
     .populate('teachers', 'name email');

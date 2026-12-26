@@ -27,8 +27,6 @@ const { connectToSchoolDb } = require('../config/multiDbConnect');
 
 // Connect to the main database
 mongoose.connect(process.env.MONGO_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
   maxPoolSize: 50
 }).then(() => {
   console.log('Connected to main database'.cyan.bold);

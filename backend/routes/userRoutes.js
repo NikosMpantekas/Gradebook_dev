@@ -61,7 +61,7 @@ router.put('/push-notification-preference', protect, async (req, res) => {
     const updatedUser = await User.findByIdAndUpdate(
       req.user._id,
       { pushNotificationEnabled: enabled },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-password');
     
     if (!updatedUser) {

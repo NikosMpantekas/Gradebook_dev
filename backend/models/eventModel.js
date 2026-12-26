@@ -102,7 +102,6 @@ eventSchema.index({ 'audience.specificUsers': 1 });
 eventSchema.index({ 'audience.schools': 1 });
 eventSchema.index({ 'audience.directions': 1 });
 eventSchema.index({ creator: 1 });
-eventSchema.index({ schoolId: 1 });
 eventSchema.index({ schoolId: 1, startDate: 1 });
 eventSchema.index({ schoolId: 1, audience: 1 });
 

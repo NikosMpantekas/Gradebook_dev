@@ -1162,7 +1162,7 @@ const createPushSubscription = asyncHandler(async (req, res) => {
           updatedAt: new Date()
         },
         {
-          new: true,
+          returnDocument: 'after',
           upsert: true,
           runValidators: true
         }

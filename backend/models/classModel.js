@@ -94,9 +94,6 @@ const classSchema = mongoose.Schema(
 // Create compound index for school-specific uniqueness of class names
 classSchema.index({ name: 1, schoolId: 1 }, { unique: true });
 
-// Create index for queries by schoolId
-classSchema.index({ schoolId: 1 });
-
 // Create indexes for common queries
 classSchema.index({ subject: 1, schoolId: 1 });
 classSchema.index({ direction: 1, schoolId: 1 });

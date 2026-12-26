@@ -158,12 +158,11 @@ StudentRatingSchema.index(
 );
 
 // Auto-close rating periods when endDate is reached
-RatingPeriodSchema.pre('save', function(next) {
+RatingPeriodSchema.pre('save', function() {
   const now = new Date();
   if (this.endDate < now && this.isActive) {
     this.isActive = false;
   }
-  next();
 });
 
 const RatingPeriod = mongoose.model('RatingPeriod', RatingPeriodSchema);
