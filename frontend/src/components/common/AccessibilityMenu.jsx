@@ -1,262 +1,231 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { PersonStanding, Type, ZapOff, Eye } from 'lucide-react';
+import { PersonStanding } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-    DropdownMenuSub,
-    DropdownMenuSubTrigger,
-    DropdownMenuPortal,
-    DropdownMenuSubContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal,
+  DropdownMenuSubContent,
 } from '../ui/dropdown-menu';
 import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-    TooltipProvider,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
 } from '../ui/tooltip';
 import { useTheme } from '../../contexts/ThemeContext';
 import { cn } from '../../lib/utils';
 
 const FONT_SIZES = [
-    { key: 'sm', label: 'S' },
-    { key: 'md', label: 'M' },
-    { key: 'lg', label: 'L' },
-    { key: 'xl', label: 'XL' },
+  { key: 'sm', label: 'S' },
+  { key: 'md', label: 'M' },
+  { key: 'lg', label: 'L' },
+  { key: 'xl', label: 'XL' },
 ];
 
-const AccessibilityToggle = ({ variant, icon: Icon, label, id, checked, onCheckedChange }) => {
-    const content = (
-        <div className="flex items-center justify-between w-full py-1">
-            <Label
-                htmlFor={id}
-                className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 cursor-pointer flex-1 py-1"
-            >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-            </Label>
-            <Switch
-                id={id}
-                checked={checked}
-                onCheckedChange={onCheckedChange}
-                className="ml-2"
-            />
-        </div>
-    );
-
-    if (variant === 'popover' || variant === 'sub') {
-        return (
-            <DropdownMenuItem
-                onSelect={(e) => e.preventDefault()}
-                className="focus:bg-accent/50 px-2"
-            >
-                {content}
-            </DropdownMenuItem>
-        );
-    }
-
-    return <div className="px-1">{content}</div>;
-};
+const AccessibilityToggle = ({ id, label, checked, onCheckedChange, className }) => (
+  <div className={cn('flex items-center justify-between gap-3 py-2', className)}>
+    <Label
+      htmlFor={id}
+      className="text-sm font-normal text-foreground cursor-pointer flex-1"
+    >
+      {label}
+    </Label>
+    <Switch
+      id={id}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+    />
+  </div>
+);
 
 const AccessibilityMenu = ({ variant = 'popover' }) => {
-    const { t } = useTranslation();
-    const { currentTheme, switchTheme } = useTheme();
+  const { t } = useTranslation();
+  const { currentTheme, switchTheme } = useTheme();
 
-    // State
-    const [fontSize, setFontSize] = useState(() => localStorage.getItem('a11y-font-size') || 'md');
-    const [reduceMotion, setReduceMotion] = useState(() => localStorage.getItem('a11y-reduce-motion') === 'true');
-    const [dyslexiaFont, setDyslexiaFont] = useState(() => localStorage.getItem('a11y-dyslexia-font') === 'true');
-    const [highContrast, setHighContrast] = useState(() => currentTheme === 'high-contrast');
-    const [previousTheme, setPreviousTheme] = useState(() => localStorage.getItem('a11y-previous-theme') || 'default');
+  const [fontSize, setFontSize] = useState(() => localStorage.getItem('a11y-font-size') || 'md');
+  const [reduceMotion, setReduceMotion] = useState(() => localStorage.getItem('a11y-reduce-motion') === 'true');
+  const [dyslexiaFont, setDyslexiaFont] = useState(() => localStorage.getItem('a11y-dyslexia-font') === 'true');
+  const [highContrast, setHighContrast] = useState(() => currentTheme === 'high-contrast');
+  const [previousTheme, setPreviousTheme] = useState(() => localStorage.getItem('a11y-previous-theme') || 'default');
 
-    // Apply font size class
-    const applyFontSize = useCallback((size) => {
-        const root = document.documentElement;
-        FONT_SIZES.forEach(({ key }) => root.classList.remove(`font-size-${key}`));
-        root.classList.add(`font-size-${size}`);
-        localStorage.setItem('a11y-font-size', size);
-    }, []);
+  const applyFontSize = useCallback((size) => {
+    const root = document.documentElement;
+    FONT_SIZES.forEach(({ key }) => root.classList.remove(`font-size-${key}`));
+    root.classList.add(`font-size-${size}`);
+    localStorage.setItem('a11y-font-size', size);
+  }, []);
 
-    // Apply reduce motion class
-    const applyReduceMotion = useCallback((enabled) => {
-        document.documentElement.classList.toggle('reduce-motion', enabled);
-        localStorage.setItem('a11y-reduce-motion', String(enabled));
-    }, []);
+  const applyReduceMotion = useCallback((enabled) => {
+    document.documentElement.classList.toggle('reduce-motion', enabled);
+    localStorage.setItem('a11y-reduce-motion', String(enabled));
+  }, []);
 
-    // Apply dyslexia font class
-    const applyDyslexiaFont = useCallback((enabled) => {
-        document.documentElement.classList.toggle('dyslexia-font', enabled);
-        localStorage.setItem('a11y-dyslexia-font', String(enabled));
-    }, []);
+  const applyDyslexiaFont = useCallback((enabled) => {
+    document.documentElement.classList.toggle('dyslexia-font', enabled);
+    localStorage.setItem('a11y-dyslexia-font', String(enabled));
+  }, []);
 
-    // Initialize on mount
-    useEffect(() => {
-        applyFontSize(fontSize);
-        applyReduceMotion(reduceMotion);
-        applyDyslexiaFont(dyslexiaFont);
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    applyFontSize(fontSize);
+    applyReduceMotion(reduceMotion);
+    applyDyslexiaFont(dyslexiaFont);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    useEffect(() => {
-        setHighContrast(currentTheme === 'high-contrast');
-    }, [currentTheme]);
+  useEffect(() => {
+    setHighContrast(currentTheme === 'high-contrast');
+  }, [currentTheme]);
 
-    // Handlers
-    const handleFontSize = (size) => {
-        setFontSize(size);
-        applyFontSize(size);
-    };
+  const handleFontSize = (size) => {
+    setFontSize(size);
+    applyFontSize(size);
+  };
 
-    const handleReduceMotion = (checked) => {
-        setReduceMotion(checked);
-        applyReduceMotion(checked);
-    };
+  const handleReduceMotion = (checked) => {
+    setReduceMotion(checked);
+    applyReduceMotion(checked);
+  };
 
-    const handleDyslexiaFont = (checked) => {
-        setDyslexiaFont(checked);
-        applyDyslexiaFont(checked);
-    };
+  const handleDyslexiaFont = (checked) => {
+    setDyslexiaFont(checked);
+    applyDyslexiaFont(checked);
+  };
 
-    const handleHighContrast = (checked) => {
-        if (checked) {
-            // Save current theme and switch to HC
-            const prev = currentTheme !== 'high-contrast' ? currentTheme : previousTheme;
-            setPreviousTheme(prev);
-            localStorage.setItem('a11y-previous-theme', prev);
-            switchTheme('high-contrast');
-        } else {
-            // Restore previous theme
-            switchTheme(previousTheme);
-        }
-        setHighContrast(checked);
-    };
+  const handleHighContrast = (checked) => {
+    if (checked) {
+      const prev = currentTheme !== 'high-contrast' ? currentTheme : previousTheme;
+      setPreviousTheme(prev);
+      localStorage.setItem('a11y-previous-theme', prev);
+      switchTheme('high-contrast');
+    } else {
+      switchTheme(previousTheme);
+    }
+    setHighContrast(checked);
+  };
 
-    // Check if any a11y setting is active (for indicator dot)
-    const isAnyActive = fontSize !== 'md' || reduceMotion || dyslexiaFont || highContrast;
+  const isAnyActive = fontSize !== 'md' || reduceMotion || dyslexiaFont || highContrast;
+  const isExpanded = variant === 'expanded';
+  const rail = isExpanded ? 'px-4' : 'px-3.5';
 
-    const menuContent = (
-        <div className={cn("p-1", variant === 'expanded' ? "p-4 space-y-4" : "space-y-1")}>
-            <div className={cn("px-3 py-2 border-b mb-1", variant === 'expanded' ? "px-0 border-b-0 mb-0" : "")}>
-                <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <PersonStanding className="h-4 w-4" />
-                    {t('settings.accessibility', 'Accessibility')}
-                </h4>
-            </div>
+  const menuContent = (
+    <div>
+      <div className={cn(rail, 'py-3 border-b border-border')}>
+        <h4 className="text-sm font-semibold text-foreground">
+          {t('settings.accessibility', 'Accessibility')}
+        </h4>
+      </div>
 
-            {/* Font Size */}
-            <div className={cn("px-3 py-2 space-y-2", variant === 'expanded' ? "px-0" : "")}>
-                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                    <Type className="h-3.5 w-3.5" />
-                    {t('settings.fontSize', 'Font Size')}
-                </label>
-                <div className="flex gap-1">
-                    {FONT_SIZES.map(({ key, label }) => (
-                        <Button
-                            key={key}
-                            variant={fontSize === key ? 'default' : 'outline'}
-                            size="sm"
-                            className={cn(
-                                'flex-1 text-xs h-8',
-                                fontSize === key && 'pointer-events-none'
-                            )}
-                            onClick={(e) => {
-                                handleFontSize(key);
-                            }}
-                        >
-                            {label}
-                        </Button>
-                    ))}
-                </div>
-            </div>
-
-            {/* Toggles */}
-            <div className={cn("space-y-0.5", variant === 'expanded' ? "space-y-4" : "")}>
-                <AccessibilityToggle
-                    variant={variant}
-                    id="a11y-reduce-motion"
-                    icon={ZapOff}
-                    label={t('settings.reduceMotion', 'Reduce Motion')}
-                    checked={reduceMotion}
-                    onCheckedChange={handleReduceMotion}
-                />
-
-                <AccessibilityToggle
-                    variant={variant}
-                    id="a11y-dyslexia-font"
-                    icon={Type}
-                    label={t('settings.dyslexiaFont', 'Dyslexia Font')}
-                    checked={dyslexiaFont}
-                    onCheckedChange={handleDyslexiaFont}
-                />
-
-                <AccessibilityToggle
-                    variant={variant}
-                    id="a11y-high-contrast"
-                    icon={Eye}
-                    label={t('settings.highContrast', 'High Contrast')}
-                    checked={highContrast}
-                    onCheckedChange={handleHighContrast}
-                />
-            </div>
+      {/* Font Size */}
+      <div className={cn(rail, 'py-3 border-b border-border space-y-2')}>
+        <span className="block text-xs font-medium text-muted-foreground">
+          {t('settings.fontSize', 'Font Size')}
+        </span>
+        <div className="grid grid-cols-4 gap-1.5">
+          {FONT_SIZES.map(({ key, label }) => (
+            <Button
+              key={key}
+              type="button"
+              variant={fontSize === key ? 'default' : 'outline'}
+              size="sm"
+              aria-pressed={fontSize === key}
+              className={cn('h-8 px-0 text-xs font-medium', fontSize === key && 'pointer-events-none')}
+              onClick={() => handleFontSize(key)}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
-    );
+      </div>
 
-    if (variant === 'sub') {
-        return (
-            <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="gap-2">
-                    <PersonStanding className="h-4 w-4" />
-                    <span>{t('settings.accessibility', 'Accessibility')}</span>
-                    {isAnyActive && (
-                        <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />
-                    )}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuPortal>
-                    <DropdownMenuSubContent
-                        className="dropdown-slide-in p-0 w-[260px] max-w-[calc(100vw-30px)]"
-                        sideOffset={8}
-                    >
-                        {menuContent}
-                    </DropdownMenuSubContent>
-                </DropdownMenuPortal>
-            </DropdownMenuSub>
-        );
-    }
+      {/* Toggles */}
+      <div className={cn(rail, 'py-1.5 divide-y divide-border/50')}>
+        <AccessibilityToggle
+          id="a11y-reduce-motion"
+          label={t('settings.reduceMotion', 'Reduce Motion')}
+          checked={reduceMotion}
+          onCheckedChange={handleReduceMotion}
+        />
+        <AccessibilityToggle
+          id="a11y-dyslexia-font"
+          label={t('settings.dyslexiaFont', 'Dyslexia Font')}
+          checked={dyslexiaFont}
+          onCheckedChange={handleDyslexiaFont}
+        />
+        <AccessibilityToggle
+          id="a11y-high-contrast"
+          label={t('settings.highContrast', 'High Contrast')}
+          checked={highContrast}
+          onCheckedChange={handleHighContrast}
+        />
+      </div>
+    </div>
+  );
 
-    if (variant === 'expanded') {
-        return <div className="border-t">{menuContent}</div>;
-    }
-
+  if (variant === 'sub') {
     return (
-        <TooltipProvider>
-            <DropdownMenu>
-                <Tooltip>
-                    <TooltipTrigger asChild side="bottom">
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="relative">
-                                <PersonStanding className="h-5 w-5" />
-                                {isAnyActive && (
-                                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
-                                )}
-                            </Button>
-                        </DropdownMenuTrigger>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>{t('settings.accessibility', 'Accessibility')}</p>
-                    </TooltipContent>
-                </Tooltip>
-
-                <DropdownMenuContent align="end" sideOffset={8} className="dropdown-slide-in w-72 p-0">
-                    {menuContent}
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </TooltipProvider>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger className="gap-2">
+          <PersonStanding className="size-4" />
+          <span>{t('settings.accessibility', 'Accessibility')}</span>
+          {isAnyActive && <span className="ml-auto size-1.5 rounded-full bg-primary" />}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuSubContent
+            className="dropdown-slide-in p-0 w-72 overflow-hidden"
+            sideOffset={8}
+          >
+            {menuContent}
+          </DropdownMenuSubContent>
+        </DropdownMenuPortal>
+      </DropdownMenuSub>
     );
+  }
+
+  if (isExpanded) {
+    return <div className="border-t border-border">{menuContent}</div>;
+  }
+
+  return (
+    <TooltipProvider>
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild side="bottom">
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative"
+                aria-label={t('settings.accessibility', 'Accessibility')}
+              >
+                <PersonStanding className="size-5" />
+                {isAnyActive && (
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{t('settings.accessibility', 'Accessibility')}</p>
+          </TooltipContent>
+        </Tooltip>
+
+        <DropdownMenuContent
+          align="end"
+          sideOffset={8}
+          className="dropdown-slide-in w-72 p-0 overflow-hidden"
+        >
+          {menuContent}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </TooltipProvider>
+  );
 };
 
 export default AccessibilityMenu;

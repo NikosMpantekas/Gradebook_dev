@@ -696,11 +696,11 @@ export default function AttendanceWorkspace({ mode = 'teacher' }) {
     <div className="container mx-auto max-w-6xl space-y-6 px-4 py-6">
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold text-foreground text-balance">
+        <div>
+          <h1 className="text-3xl font-light tracking-wide text-foreground mb-2">
             {isAdmin ? t('attendance.weeklyManagement') : t('attendance.managementTitle')}
           </h1>
-          <p className="text-sm text-muted-foreground text-pretty">
+          <p className="text-muted-foreground">
             {isAdmin
               ? t('attendance.manageWeeklyAttendance')
               : t('attendance.managementDescription')}

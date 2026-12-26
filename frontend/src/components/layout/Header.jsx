@@ -3,17 +3,15 @@ import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Bell,
-  BellOff,
   Moon,
   Sun,
-  Mail,
   Menu as MenuIcon,
   Palette,
-  Loader2,
-  XCircle,
+  X,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
+import { Spinner } from "../ui/spinner";
 import {
   Tooltip,
   TooltipContent,
@@ -24,13 +22,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import { Switch } from "../ui/switch";
 import { Label } from "../ui/label";
+import { getDateLocale } from "../../utils/dateLocale";
 import { useSelector, useDispatch } from "react-redux";
 import { toggleDarkMode } from "../../features/ui/uiSlice";
 import LanguageSwitcher from "../common/LanguageSwitcher";
@@ -93,7 +90,7 @@ const useLatestVersion = () => {
 
 const Header = ({ drawerWidth, handleDrawerToggle }) => {
   const { t } = useTranslation();
-  const [notifAnchorEl, setNotifAnchorEl] = useState(null);
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [contactUnreadCount, setContactUnreadCount] = useState(0);
   const [contactUnreadPreview, setContactUnreadPreview] = useState([]);
   const dispatch = useDispatch();
@@ -267,7 +264,7 @@ const Header = ({ drawerWidth, handleDrawerToggle }) => {
 
   const handleDarkModeToggle = () => dispatch(toggleDarkMode());
 
-  const handleNotificationsClose = () => setNotifAnchorEl(null);
+  const handleNotificationsClose = () => setNotifMenuOpen(false);
 
   const handleViewNotification = async (id) => {
     handleNotificationsClose();
@@ -337,10 +334,30 @@ const Header = ({ drawerWidth, handleDrawerToggle }) => {
     .filter((n) => !n.isRead)
     .slice(0, 5);
 
-  // Get themed background color for header
-  const getThemedHeaderBg = () => {
+  // Lock body scroll and listen for Escape while mobile fullscreen notification center is open
+  useEffect(() => {
+    if (!isMobile || !notifMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setNotifMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isMobile, notifMenuOpen]);
+
+  // Get themed translucent background color for header and frosted overlays
+  const getThemedSurfaceBg = (darkOpacity, lightOpacity) => {
     const themeData = getCurrentThemeData();
-    if (!themeData) return darkMode ? "bg-[#181b20]/90" : "bg-background/90";
+    const opacity = darkMode ? darkOpacity : lightOpacity;
+    if (!themeData) {
+      return darkMode
+        ? `rgba(24, 27, 32, ${opacity})`
+        : `rgba(255, 255, 255, ${opacity})`;
+    }
 
     try {
       const colors = darkMode
@@ -356,20 +373,199 @@ const Header = ({ drawerWidth, handleDrawerToggle }) => {
       const pG = parseInt(primaryHex.substr(2, 2), 16);
       const pB = parseInt(primaryHex.substr(4, 2), 16);
 
-      // Blend a subtle primary tint onto the actual background
       const blend = darkMode ? 0.04 : 0.02;
       const r = Math.round(bgR + (pR - bgR) * blend);
       const g = Math.round(bgG + (pG - bgG) * blend);
       const b = Math.round(bgB + (pB - bgB) * blend);
-      const opacity = darkMode ? 0.6 : 0.7;
 
       return `rgba(${r}, ${g}, ${b}, ${opacity})`;
     } catch {
-      return darkMode ? "bg-[#181b20]/90" : "bg-background/90";
+      return darkMode
+        ? `rgba(24, 27, 32, ${opacity})`
+        : `rgba(255, 255, 255, ${opacity})`;
     }
   };
 
-  const themedHeaderBg = getThemedHeaderBg();
+  const themedHeaderBg = getThemedSurfaceBg(0.6, 0.7);
+  const themedOverlayBg = getThemedSurfaceBg(0.76, 0.84);
+
+  // Shared notification center sections for desktop popover and mobile fullscreen overlay
+  const renderNotificationsSections = (fullscreen) => {
+    const pushToggleRow = (
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3",
+          fullscreen
+            ? "border-b border-border/50 px-5 py-4"
+            : "bg-muted/30 px-4 py-4",
+        )}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <Label
+            htmlFor="push-notif-toggle"
+            className={cn(
+              "font-medium cursor-pointer",
+              fullscreen ? "text-base" : "text-xs",
+              pushError ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {t("settings.pushNotifications", "Push Notifications")}
+          </Label>
+          {pushLoading && <Spinner size="sm" className="text-primary" />}
+        </div>
+        <Switch
+          id="push-notif-toggle"
+          checked={pushEnabled}
+          onCheckedChange={handlePushToggle}
+          disabled={pushLoading}
+        />
+      </div>
+    );
+
+    const rail = fullscreen ? "px-5" : "px-4";
+    const headingSize = fullscreen ? "text-lg" : "text-sm";
+    const countSize = fullscreen ? "min-w-6 h-6 px-2 text-xs" : "min-w-5 h-5 px-1.5 text-xs";
+    const actionSize = fullscreen ? "text-sm" : "text-xs";
+    const emptySize = fullscreen ? "text-sm pb-5" : "text-xs pb-4";
+    const itemTitleSize = fullscreen ? "text-base" : "text-sm";
+    const itemMetaSize = fullscreen ? "text-sm" : "text-xs";
+
+    return (
+      <>
+        {fullscreen && pushToggleRow}
+
+        <div
+          className={cn(
+            fullscreen && "flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]",
+          )}
+        >
+          {/* Notifications section (hidden for superadmin) */}
+          {user?.role !== "superadmin" && (
+            <section className={cn("border-b", fullscreen ? "border-border/50" : "border-border")}>
+              <div className={cn("flex items-center justify-between gap-3", fullscreen ? "pt-5 pb-3" : "pt-4 pb-2.5", rail)}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className={cn("font-semibold text-foreground truncate", headingSize)}>
+                    {t("navigation.notifications", "Notifications")}
+                  </span>
+                  <span
+                    className={cn(
+                      "inline-flex items-center justify-center rounded-full font-medium tabular-nums shrink-0",
+                      countSize,
+                      notifUnreadCount > 0
+                        ? "bg-primary/15 text-primary"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {notifUnreadCount}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleViewAllNotifications}
+                  className={cn("font-medium text-primary hover:underline whitespace-nowrap py-1 -my-1 pl-2 shrink-0", actionSize)}
+                >
+                  {t("navigation.viewAll", "View All")}
+                </button>
+              </div>
+
+              {notifPreview.length === 0 ? (
+                <p className={cn("leading-relaxed text-muted-foreground/80", emptySize, rail)}>
+                  {t("navigation.noUnreadNotifications", "No unread notifications")}
+                </p>
+              ) : (
+                <div className="divide-y divide-border/40 pb-2">
+                  {notifPreview.map((n) => (
+                    <button
+                      key={n._id}
+                      type="button"
+                      onClick={() => handleViewNotification(n._id)}
+                      className={cn(
+                        "w-full text-left transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none",
+                        fullscreen ? "py-3.5" : "py-3",
+                        rail,
+                      )}
+                    >
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <p className={cn("font-medium text-foreground truncate", itemTitleSize)}>
+                          {n.title || t("navigation.notifications", "Notification")}
+                        </p>
+                        <p className={cn("text-muted-foreground tabular-nums", itemMetaSize)}>
+                          {new Date(n.createdAt).toLocaleString(getDateLocale())}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Contact Messages section */}
+          <section className={cn(!fullscreen && "border-b border-border")}>
+            <div className={cn("flex items-center justify-between gap-3", fullscreen ? "pt-5 pb-3" : "pt-4 pb-2.5", rail)}>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className={cn("font-semibold text-foreground truncate", headingSize)}>
+                  {t("navigation.contactMessages", "Contact Messages")}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full font-medium tabular-nums shrink-0",
+                    countSize,
+                    contactUnreadCount > 0
+                      ? "bg-primary/15 text-primary"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {contactUnreadCount}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleViewContactMessages}
+                className={cn("font-medium text-primary hover:underline whitespace-nowrap py-1 -my-1 pl-2 shrink-0", actionSize)}
+              >
+                {t("navigation.viewAll", "View All")}
+              </button>
+            </div>
+
+            {contactUnreadPreview.length === 0 ? (
+              <p className={cn("leading-relaxed text-muted-foreground/80", emptySize, rail)}>
+                {t("navigation.noUnreadContactMessages", "No unread contact messages")}
+              </p>
+            ) : (
+              <div className="divide-y divide-border/40 pb-2">
+                {contactUnreadPreview.map((m) => (
+                  <button
+                    key={m._id}
+                    type="button"
+                    onClick={() => handleViewContactMessage(m._id)}
+                    className={cn(
+                      "w-full text-left transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none",
+                      fullscreen ? "py-3.5" : "py-3",
+                      rail,
+                    )}
+                  >
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <p className={cn("font-medium text-foreground truncate", itemTitleSize)}>
+                        {m.subject || t("navigation.contactMessages", "Contact Message")}
+                      </p>
+                      {m.userName && (
+                        <p className={cn("text-muted-foreground truncate", itemMetaSize)}>
+                          {m.userName}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {!fullscreen && pushToggleRow}
+      </>
+    );
+  };
 
   return (
     <TooltipProvider>
@@ -395,7 +591,10 @@ const Header = ({ drawerWidth, handleDrawerToggle }) => {
               variant="ghost"
               size="icon"
               className="mr-3"
-              onClick={handleDrawerToggle}
+              onClick={() => {
+                setNotifMenuOpen(false);
+                handleDrawerToggle();
+              }}
               aria-label="open drawer"
             >
               <MenuIcon className="h-6 w-6" />
@@ -434,7 +633,7 @@ const Header = ({ drawerWidth, handleDrawerToggle }) => {
           {user && (
             <div className="flex items-center space-x-3">
               {isMobile ? (
-                <DropdownMenu>
+                <DropdownMenu onOpenChange={(open) => open && setNotifMenuOpen(false)}>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon">
                       <Palette className="h-5 w-5" />
@@ -504,137 +703,84 @@ const Header = ({ drawerWidth, handleDrawerToggle }) => {
                 </>
               )}
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="relative">
-                    <Bell className="h-5 w-5" />
-                    {combinedUnreadCount > 0 && (
-                      <Badge
-                        variant="destructive"
-                        className="absolute -top-1 -right-1 h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs"
-                      >
-                        {combinedUnreadCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-80 dropdown-slide-in"
-                  sideOffset={8}
+              {isMobile ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative"
+                  aria-label={
+                    notifMenuOpen
+                      ? t("common.close", "Close")
+                      : t("navigation.notifications", "Notifications")
+                  }
+                  aria-expanded={notifMenuOpen}
+                  onClick={() => setNotifMenuOpen((prev) => !prev)}
                 >
-                  {/* Only show notifications section for non-superadmin users */}
-                  {user?.role !== "superadmin" && (
+                  {notifMenuOpen ? (
+                    <X className="size-5" />
+                  ) : (
                     <>
-                      <DropdownMenuLabel className="flex items-center">
-                        <Bell className="mr-2 h-4 w-4" />
-                        Unread Notifications ({notifUnreadCount})
-                      </DropdownMenuLabel>
-
-                      {notifPreview.length === 0 ? (
-                        <DropdownMenuItem disabled>
-                          No unread notifications
-                        </DropdownMenuItem>
-                      ) : (
-                        notifPreview.map((n) => (
-                          <DropdownMenuItem
-                            key={n._id}
-                            onClick={() => handleViewNotification(n._id)}
-                          >
-                            <div className="flex flex-col space-y-1">
-                              <p className="text-sm font-medium truncate">
-                                {n.title || "Notification"}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {new Date(n.createdAt).toLocaleString()}
-                              </p>
-                            </div>
-                          </DropdownMenuItem>
-                        ))
+                      <Bell className="size-5" />
+                      {combinedUnreadCount > 0 && (
+                        <Badge
+                          variant="destructive"
+                          className="absolute -top-1 -right-1 size-5 rounded-full p-0 flex items-center justify-center text-xs tabular-nums"
+                        >
+                          {combinedUnreadCount}
+                        </Badge>
                       )}
-
-                      <DropdownMenuSeparator />
                     </>
                   )}
-
-                  <DropdownMenuLabel className="flex items-center">
-                    <Mail className="mr-2 h-4 w-4" />
-                    Unread Contact Messages ({contactUnreadCount})
-                  </DropdownMenuLabel>
-
-                  {contactUnreadPreview.length === 0 ? (
-                    <DropdownMenuItem disabled>
-                      No unread contact messages
-                    </DropdownMenuItem>
-                  ) : (
-                    contactUnreadPreview.map((m) => (
-                      <DropdownMenuItem
-                        key={m._id}
-                        onClick={() => handleViewContactMessage(m._id)}
-                      >
-                        <div className="flex flex-col space-y-1">
-                          <p className="text-sm font-medium truncate">
-                            {m.subject || "Contact Message"}
-                          </p>
-                          {m.userName && (
-                            <p className="text-xs text-muted-foreground">
-                              From: {m.userName}
-                            </p>
-                          )}
-                        </div>
-                      </DropdownMenuItem>
-                    ))
-                  )}
-
-                  <DropdownMenuSeparator />
-
-                  {/* Push Notification Toggle */}
-                  <DropdownMenuItem
-                    onSelect={(e) => e.preventDefault()}
-                    className="flex items-center justify-between px-4 py-2 focus:bg-accent/50"
-                  >
-                    <div className="flex items-center gap-2 text-sm text-foreground">
-                      {pushLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      ) : pushError ? (
-                        <XCircle className="h-4 w-4 text-destructive animate-pulse" />
-                      ) : pushEnabled ? (
-                        <Bell className="h-4 w-4 text-primary" />
-                      ) : (
-                        <BellOff className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              ) : (
+                <DropdownMenu open={notifMenuOpen} onOpenChange={setNotifMenuOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="relative"
+                      aria-label={t("navigation.notifications", "Notifications")}
+                    >
+                      <Bell className="size-5" />
+                      {combinedUnreadCount > 0 && (
+                        <Badge
+                          variant="destructive"
+                          className="absolute -top-1 -right-1 size-5 rounded-full p-0 flex items-center justify-center text-xs tabular-nums"
+                        >
+                          {combinedUnreadCount}
+                        </Badge>
                       )}
-                      <Label
-                        htmlFor="push-notif-toggle"
-                        className="cursor-pointer"
-                      >
-                        {t("settings.pushNotifications", "Push Notifications")}
-                      </Label>
-                    </div>
-                    <Switch
-                      id="push-notif-toggle"
-                      checked={pushEnabled}
-                      onCheckedChange={handlePushToggle}
-                      disabled={pushLoading}
-                    />
-                  </DropdownMenuItem>
-
-                  <DropdownMenuSeparator />
-
-                  {/* Only show "View all notifications" for non-superadmin users */}
-                  {user?.role !== "superadmin" && (
-                    <DropdownMenuItem onClick={handleViewAllNotifications}>
-                      View all notifications
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={handleViewContactMessages}>
-                    Open contact messages
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-[22rem] p-0 overflow-hidden dropdown-slide-in"
+                    sideOffset={8}
+                  >
+                    {renderNotificationsSections(false)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           )}
         </div>
       </header>
+
+      {/* Mobile fullscreen frosted Notification Center (sits below popped-out z-40 header) */}
+      {user && isMobile && notifMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("navigation.notifications", "Notifications")}
+          className="fixed inset-x-0 bottom-0 z-30 flex flex-col backdrop-blur-2xl fade-in"
+          style={{
+            top: "calc(3.5rem + env(safe-area-inset-top, 0px))",
+            backgroundColor: themedOverlayBg,
+          }}
+        >
+          {renderNotificationsSections(true)}
+        </div>
+      )}
     </TooltipProvider>
   );
 };

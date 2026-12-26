@@ -219,11 +219,11 @@ const StudentAttendanceView = () => {
 
   return (
     <div className="container mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold text-foreground text-balance">
+      <div>
+        <h1 className="text-3xl font-light tracking-wide text-foreground mb-2">
           {t('attendance.myAttendance')}
         </h1>
-        <p className="text-sm text-muted-foreground text-pretty">
+        <p className="text-muted-foreground">
           {t('attendance.viewAttendanceHistory')}
         </p>
       </div>

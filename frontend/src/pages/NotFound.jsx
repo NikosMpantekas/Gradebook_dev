@@ -1,51 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Home, ArrowLeft, FileX } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
-import { cn } from '../lib/utils';
 
 const NotFound = () => {
   const navigate = useNavigate();
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [isHoveringButton, setIsHoveringButton] = useState(false);
-
-  useEffect(() => {
-    // Initial position on screen
-    setMousePos({
-      x: window.innerWidth * 0.9,
-      y: window.innerHeight * 0.9,
-    });
-
-    const handleMouseMove = (e) => {
-      setMousePos({ x: e.clientX, y: e.clientY });
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
 
   return (
-    <div className="min-h-screen flex flex-col font-sans bg-zinc-950 text-zinc-100 relative overflow-hidden transition-colors duration-300">
+    <div className="min-h-dvh flex flex-col font-sans bg-zinc-950 text-zinc-100 relative overflow-hidden">
       {/* Background dot grid */}
       <div
         className="absolute inset-0 z-0 pointer-events-none"
         style={{
           backgroundImage: `radial-gradient(#27272a 1px, transparent 1px)`,
           backgroundSize: "32px 32px",
-        }}
-      />
-
-      {/* Interactive cursor-following glow */}
-      <div
-        className={cn(
-          "absolute w-[40%] h-[40%] rounded-full blur-[120px] z-0 pointer-events-none transition-all duration-500 ease-out bg-zinc-500 will-change-transform transform-gpu",
-          isHoveringButton ? "opacity-0 scale-75" : "opacity-25 scale-100"
-        )}
-        style={{
-          left: `${mousePos.x}px`,
-          top: `${mousePos.y}px`,
-          transform: "translate3d(-50%, -50%, 0)",
         }}
       />
 
@@ -72,8 +41,8 @@ const NotFound = () => {
             <CardContent className="p-8 md:p-12 text-center space-y-8">
               {/* Icon */}
               <div className="flex justify-center">
-                <div className="w-20 h-20 rounded-3xl bg-zinc-500/10 text-zinc-400 flex items-center justify-center animate-[pulse_3s_ease-in-out_infinite]">
-                  <FileX className="w-10 h-10" />
+                <div className="size-20 rounded-3xl bg-zinc-500/10 text-zinc-400 flex items-center justify-center">
+                  <FileX className="size-10" />
                 </div>
               </div>
 
@@ -93,22 +62,18 @@ const NotFound = () => {
                 <Button
                   size="lg"
                   onClick={() => navigate('/')}
-                  onMouseEnter={() => setIsHoveringButton(true)}
-                  onMouseLeave={() => setIsHoveringButton(false)}
-                  className="rounded-full px-8 h-12 text-base font-semibold transition-all hover:scale-[1.02] active:scale-[0.98] bg-zinc-900 dark:bg-zinc-100 text-zinc-100 dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
+                  className="rounded-full px-8 h-12 text-base font-semibold bg-zinc-100 text-zinc-950 hover:bg-zinc-200"
                 >
-                  <Home className="w-4 h-4 mr-2" />
+                  <Home className="size-4 mr-2" />
                   Αρχική Σελίδα
                 </Button>
                 <Button
                   variant="outline"
                   size="lg"
                   onClick={() => navigate(-1)}
-                  onMouseEnter={() => setIsHoveringButton(true)}
-                  onMouseLeave={() => setIsHoveringButton(false)}
-                  className="rounded-full px-8 h-12 text-base font-semibold border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-900 text-slate-700 dark:text-zinc-300 bg-transparent transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center"
+                  className="rounded-full px-8 h-12 text-base font-semibold border-zinc-800 hover:bg-zinc-900 text-zinc-300 bg-transparent flex items-center"
                 >
-                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  <ArrowLeft className="size-4 mr-2" />
                   Επιστροφή
                 </Button>
               </div>

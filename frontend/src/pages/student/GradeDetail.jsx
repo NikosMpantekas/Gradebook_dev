@@ -2,22 +2,15 @@ import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import {
-  ArrowLeft,
-  Calendar,
-  User,
-  GraduationCap,
-  FileText,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { getDateFnsLocale } from '../../utils/dateLocale';
 import { toast } from 'sonner';
 import { getGrade, reset } from '../../features/grades/gradeSlice';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Separator } from '../../components/ui/separator';
 import { Badge } from '../../components/ui/badge';
-import LoadingState from '../../components/common/LoadingState';
 import { Skeleton } from '../../components/ui/skeleton';
 
 const GradeDetailSkeleton = () => (
@@ -46,13 +39,10 @@ const GradeDetailSkeleton = () => (
           <CardContent className="space-y-6">
             <Separator />
             <div className="grid gap-6 md:grid-cols-2">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex items-start space-x-3">
-                  <div className="h-5 w-5 rounded-full bg-muted/40 mt-0.5" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 w-20 bg-muted/30 rounded-md" />
-                    <div className="h-5 w-full max-w-[150px] bg-muted/20 rounded-md" />
-                  </div>
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2">
+                  <div className="h-4 w-20 bg-muted/30 rounded-md" />
+                  <div className="h-5 w-full max-w-[150px] bg-muted/20 rounded-md" />
                 </div>
               ))}
             </div>
@@ -185,50 +175,29 @@ const GradeDetail = () => {
               <Separator />
               
               <div className="grid gap-6 md:grid-cols-2">
-                <div className="flex items-start space-x-3">
-                  <GraduationCap className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('grades.subject', 'Subject')}</p>
-                    <p className="text-base">{grade.subject?.name || t('common.na', 'N/A')}</p>
-                  </div>
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">{t('grades.subject', 'Subject')}</p>
+                  <p className="text-base">{grade.subject?.name || t('common.na', 'N/A')}</p>
                 </div>
-                
-                <div className="flex items-start space-x-3">
-                  <User className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('grades.teacher', 'Teacher')}</p>
-                    <p className="text-base">{grade.teacher?.name || t('common.na', 'N/A')}</p>
-                  </div>
+
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">{t('grades.teacher', 'Teacher')}</p>
+                  <p className="text-base">{grade.teacher?.name || t('common.na', 'N/A')}</p>
                 </div>
-                
-                <div className="flex items-start space-x-3">
-                  <Calendar className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('grades.dateAssigned', 'Date Assigned')}</p>
-                    <p className="text-base">{formatDate(grade.date)}</p>
-                  </div>
-                </div>
-                
-                <div className="flex items-start space-x-3 md:col-span-2">
-                  <FileText className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{t('grades.description', 'Description')}</p>
-                    <p className="text-base">{grade.description || t('grades.noDescription', 'No description provided')}</p>
-                  </div>
+
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">{t('grades.dateAssigned', 'Date Assigned')}</p>
+                  <p className="text-base tabular-nums">{formatDate(grade.date)}</p>
                 </div>
               </div>
               
               <Separator />
               
               <div>
-                <h3 className="text-lg font-semibold mb-3">{t('grades.feedback', 'Feedback')}</h3>
+                <h3 className="text-lg font-semibold mb-3">{t('grades.description', 'Description')}</h3>
                 <div className="bg-muted/50 p-4 rounded-lg">
                   <p className="text-base leading-relaxed">
-                    {grade.description ? (
-                      grade.description
-                    ) : (
-                      t('grades.noFeedbackProvided', 'No feedback provided for this grade.')
-                    )}
+                    {grade.description || t('grades.noDescription', 'No description provided')}
                   </p>
                 </div>
               </div>

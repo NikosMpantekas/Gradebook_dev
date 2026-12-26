@@ -1,15 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useTheme } from "../../components/theme-provider";
-import {
-  Search,
-  Eye,
-  XCircle,
-  BookOpen,
-  Calendar,
-  User,
-  Loader2,
-} from "lucide-react";
+import { Search, Eye, XCircle, BookOpen, Calendar, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { getDateFnsLocale } from "../../utils/dateLocale";
@@ -350,7 +342,6 @@ const StudentGrades = () => {
     if (paginatedGrades.length === 0) {
       return (
         <div className="text-center py-8">
-          <BookOpen className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-foreground mb-2">
             {t("student.noGradesAvailable")}
           </h3>
@@ -394,7 +385,11 @@ const StudentGrades = () => {
                   <div className="flex items-center gap-2 mb-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm text-muted-foreground">
-                      {grade.date ? format(new Date(grade.date), "PPP", { locale: getDateFnsLocale() }) : "N/A"}
+                      {grade.date
+                        ? format(new Date(grade.date), "PPP", {
+                            locale: getDateFnsLocale(),
+                          })
+                        : "N/A"}
                     </span>
                   </div>
 
@@ -484,7 +479,9 @@ const StudentGrades = () => {
                       </TableCell>
                       <TableCell className="p-4 text-foreground text-base">
                         {grade.date
-                          ? format(new Date(grade.date), "PPP", { locale: getDateFnsLocale() })
+                          ? format(new Date(grade.date), "PPP", {
+                              locale: getDateFnsLocale(),
+                            })
                           : "N/A"}
                       </TableCell>
                       <TableCell className="p-4 text-center">
@@ -619,7 +616,6 @@ const StudentGrades = () => {
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <BookOpen className="h-5 w-5" />
                       {t("student.gradeDistribution")}
                     </CardTitle>
                   </CardHeader>
@@ -627,7 +623,7 @@ const StudentGrades = () => {
                     <div className="h-80 flex justify-center items-center relative">
                       {isLoading ? (
                         <div className="flex flex-col items-center justify-center text-muted-foreground">
-                          <Loader2 className="h-8 w-8 animate-spin mb-2" />
+                          <Spinner size="lg" className="mb-2 text-primary" />
                           <p className="text-sm">{t("student.loadingChart")}</p>
                         </div>
                       ) : !grades || grades.length === 0 ? (
